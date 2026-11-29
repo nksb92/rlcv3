@@ -11,7 +11,8 @@
 
 #include "common.h"
 
-#define UNIVERSE_SIZE 513            /**< Standard max DMX channels in a universe (+ 1 index alignment). */
+#define UNIVERSE_SIZE 513            /**< Standard max DMX channels in a universe (+ 1 index alignment for esp_dmx). */
+#define ARTNET_UNIVERSE_SIZE 512     /**< Art-Net ArtDmx payload size (0-indexed channels 0..511, no start code). */
 #define LAST_DMX_ADDRESS 512         /**< Highest addressable DMX channel. */
 #define FIRST_DMX_ADDRESS 1          /**< Lowest addressable DMX channel. */
 #define LAST_UNIVERSE 99             /**< Limited universe ceiling (0-99). */
@@ -51,8 +52,8 @@ class rlc_artnet {
   uint8_t current = UNIVERSE;        /**< Currently highlighted menu item parameter. */
   uint8_t current_fsm = MENU;        /**< Active WiFi FSM connection state. */
   volatile uint8_t number_dots = 1;  /**< Connecting loader animation dot counter. */
-  uint8_t data_current_universe[UNIVERSE_SIZE] = {}; /**< Buffer containing start universe DMX data. */
-  uint8_t data_next_universe[UNIVERSE_SIZE] = {};    /**< Buffer containing next universe DMX data. */
+  uint8_t data_current_universe[ARTNET_UNIVERSE_SIZE] = {}; /**< Buffer containing start universe DMX data. */
+  uint8_t data_next_universe[ARTNET_UNIVERSE_SIZE] = {};    /**< Buffer containing next universe DMX data. */
 
  public:
   /**

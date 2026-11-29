@@ -219,7 +219,7 @@ uint16_t output_artnet(rlc_artnet artnet_var, uint8_t dimmer_mode, uint8_t white
   if (dimmer_mode == DIMMER_RGB) {
     dimmer_factor = current_universe[start];
     start_data = start + 1;
-    if (start_data >= UNIVERSE_SIZE) {
+    if (start_data >= ARTNET_UNIVERSE_SIZE) {
       start_data = 0;
       current_universe = next_universe;
     }
@@ -238,7 +238,7 @@ uint16_t output_artnet(rlc_artnet artnet_var, uint8_t dimmer_mode, uint8_t white
   // If there's wrap-around
   if (end_data < start_data) {
     end_next = end_data;
-    end_data = UNIVERSE_SIZE;
+    end_data = ARTNET_UNIVERSE_SIZE;
     start_next = 0;
     
     sum = universe_out(start_data, end_data, dimmer_factor, pixel_per_section, color, data_index, led_index, current_universe, sum, white_mode);

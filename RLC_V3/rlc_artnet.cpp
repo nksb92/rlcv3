@@ -63,7 +63,7 @@ void rlc_artnet::add_universe(int value) {
   } else {
     current_universe = temp;
   }
-  if (channel_start + used_channel > UNIVERSE_SIZE) {
+  if (channel_start + used_channel - 1 > LAST_DMX_ADDRESS) {
     last_used_universe = current_universe + 1;
   } else {
     last_used_universe = current_universe;
@@ -81,9 +81,9 @@ void rlc_artnet::add_channel(int value) {
     channel_start = temp;
   }
 
-  if (channel_start + used_channel > UNIVERSE_SIZE) {
+  if (channel_start + used_channel - 1 > LAST_DMX_ADDRESS) {
     last_used_universe = current_universe + 1;
-    last_channel = ((channel_start + used_channel) % LAST_DMX_ADDRESS) - 1;  // - 1 -> because 0 is not a valid address
+    last_channel = channel_start + used_channel - 1 - LAST_DMX_ADDRESS;
   } else {
     last_used_universe = current_universe;
     last_channel = channel_start + used_channel - 1;
@@ -188,11 +188,11 @@ void rlc_artnet::set_number_segments(uint16_t _segments, uint8_t dimmer_mode, ui
 }
 
 void rlc_artnet::set_current_universe(uint8_t* data) {
-  memcpy(data_current_universe, data, UNIVERSE_SIZE);
+  memcpy(data_current_universe, data, ARTNET_UNIVERSE_SIZE);
 }
 
 void rlc_artnet::set_next_universe(uint8_t* data) {
-  memcpy(data_next_universe, data, UNIVERSE_SIZE);
+  memcpy(data_next_universe, data, ARTNET_UNIVERSE_SIZE);
 }
 
 void rlc_artnet::set_current_fsm(uint8_t val) {
