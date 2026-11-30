@@ -17,6 +17,7 @@
 #include "config.h"
 #include "menu_structure.h"
 #include "rlc_artnet.h"
+#include "rlc_espnow.h"
 #include "settings_menu.h"
 #include "std_defines.h"
 

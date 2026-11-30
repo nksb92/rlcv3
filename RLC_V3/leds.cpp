@@ -21,7 +21,102 @@ uint8_t temp_brightness = 0;
 #if LED_COLOR_TYPE == LED_COLOR_TYPE_RGBCCT
 NeoPixelBus<NeoRgbwwFeature, NeoEsp32BitBangWs2805Method> strip(NUM_PIXEL, DATA_OUT);
 #else
-Adafruit_NeoPixel pixels(NUM_PIXEL, DATA_OUT, COLOR_ORDER + NEO_KHZ800);
+#include <driver/spi_master.h>
+#include <esp_heap_caps.h>
+
+/**
+ * @brief Zero-CPU-interrupt SPI2 + GDMA WS281x LED driver for ESP32-C3.
+ * Eliminates RMT/Wi-Fi RX interrupt contention during 44 Hz ESP-NOW streaming.
+ */
+class SpiDmaPixels {
+ private:
+  static constexpr uint16_t PRE_ZEROS = 4;
+  static constexpr uint16_t RESET_ZEROS = 48;  // 48 bytes @ 3.2 MHz = 120 us reset latch
+  static constexpr size_t DMA_BUF_LEN = PRE_ZEROS + (NUM_PIXEL * 3 * 4) + RESET_ZEROS;
+
+  spi_device_handle_t spi_dev = nullptr;
+  uint8_t* dma_buf = nullptr;
+  uint8_t rgb_buf[NUM_PIXEL * 3] = {};
+  spi_transaction_t tx_trans = {};
+  bool tx_in_flight = false;
+
+  static inline void encode_byte(uint8_t val, uint8_t* dst) {
+    static const uint8_t lut[4] = {0x88, 0x8E, 0xE8, 0xEE};
+    dst[0] = lut[(val >> 6) & 0x03];
+    dst[1] = lut[(val >> 4) & 0x03];
+    dst[2] = lut[(val >> 2) & 0x03];
+    dst[3] = lut[val & 0x03];
+  }
+
+ public:
+  void begin() {
+    if (dma_buf == nullptr) {
+      dma_buf = static_cast<uint8_t*>(heap_caps_calloc(1, DMA_BUF_LEN, MALLOC_CAP_DMA));
+    }
+    spi_bus_config_t buscfg = {};
+    buscfg.mosi_io_num = DATA_OUT;
+    buscfg.miso_io_num = -1;
+    buscfg.sclk_io_num = -1;
+    buscfg.quadwp_io_num = -1;
+    buscfg.quadhd_io_num = -1;
+    buscfg.max_transfer_sz = DMA_BUF_LEN;
+
+    spi_device_interface_config_t devcfg = {};
+    devcfg.clock_speed_hz = 3200000;  // 3.2 MHz -> 4 SPI bits = 1.25 us (800 kHz WS281x)
+    devcfg.mode = 0;
+    devcfg.spics_io_num = -1;
+    devcfg.queue_size = 1;
+
+    if (spi_bus_initialize(SPI2_HOST, &buscfg, SPI_DMA_CH_AUTO) == ESP_OK) {
+      spi_bus_add_device(SPI2_HOST, &devcfg, &spi_dev);
+    }
+  }
+
+  static inline uint32_t Color(uint8_t r, uint8_t g, uint8_t b) {
+    return ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
+  }
+
+  void setPixelColor(uint16_t idx, uint32_t color) {
+    if (idx >= NUM_PIXEL) return;
+    uint8_t r = (color >> 16) & 0xFF;
+    uint8_t g = (color >> 8) & 0xFF;
+    uint8_t b = color & 0xFF;
+#if COLOR_ORDER == NEO_GRB
+    rgb_buf[idx * 3 + 0] = g;
+    rgb_buf[idx * 3 + 1] = r;
+    rgb_buf[idx * 3 + 2] = b;
+#else
+    rgb_buf[idx * 3 + 0] = r;
+    rgb_buf[idx * 3 + 1] = g;
+    rgb_buf[idx * 3 + 2] = b;
+#endif
+  }
+
+  void show() {
+    if (spi_dev == nullptr || dma_buf == nullptr) return;
+
+    if (tx_in_flight) {
+      spi_transaction_t* ret_trans = nullptr;
+      spi_device_get_trans_result(spi_dev, &ret_trans, portMAX_DELAY);
+      tx_in_flight = false;
+    }
+
+    uint8_t* dst = dma_buf + PRE_ZEROS;
+    for (uint16_t i = 0; i < NUM_PIXEL * 3; i++) {
+      encode_byte(rgb_buf[i], dst);
+      dst += 4;
+    }
+
+    memset(&tx_trans, 0, sizeof(tx_trans));
+    tx_trans.length = DMA_BUF_LEN * 8;
+    tx_trans.tx_buffer = dma_buf;
+    if (spi_device_queue_trans(spi_dev, &tx_trans, portMAX_DELAY) == ESP_OK) {
+      tx_in_flight = true;
+    }
+  }
+};
+
+SpiDmaPixels pixels;
 #endif
 #endif
 
@@ -199,23 +294,26 @@ void show_segments(uint16_t segs) {
 #endif
 }
 
-uint16_t output_artnet(rlc_artnet artnet_var, uint8_t dimmer_mode, uint8_t white_mode) {
-  uint16_t sections = artnet_var.get_section_number();
+static uint16_t output_universe_buffers(uint16_t sections,
+                                        uint16_t start_channel,
+                                        uint16_t end_channel,
+                                        uint8_t* current_universe,
+                                        uint8_t* next_universe,
+                                        uint8_t dimmer_mode,
+                                        uint8_t white_mode) {
   uint16_t pixel_per_section = NUM_PIXEL / sections;
-  uint16_t start = artnet_var.get_start_channel() - 1;  // minus one: start artnet data at index 0, smallest address 1
-  uint16_t end = artnet_var.get_end_channel() - 1;      // minus one: end artnet data at index 511, highest address 512
+  uint16_t start = start_channel - 1;  // 0-indexed channel 0..511
+  uint16_t end = end_channel - 1;      // 0-indexed channel 0..511
   uint16_t start_next = 0;
   uint16_t end_next = 0;
   uint16_t data_index = 1;
   uint16_t led_index = 0;
   uint16_t sum = 0;
-  uint8_t* current_universe = artnet_var.get_current_data();
-  uint8_t* next_universe = artnet_var.get_next_data();
-  
+
   uint8_t dimmer_factor = 255;
   uint16_t start_data = start;
-  uint16_t end_data = end + 1; // normally processes up to end_data (exclusive)
-  
+  uint16_t end_data = end + 1;  // processes up to end_data (exclusive)
+
   if (dimmer_mode == DIMMER_RGB) {
     dimmer_factor = current_universe[start];
     start_data = start + 1;
@@ -231,16 +329,14 @@ uint16_t output_artnet(rlc_artnet artnet_var, uint8_t dimmer_mode, uint8_t white
     }
     end_data = end;
   }
-  // For RGB_ONLY, dimmer remains 255 and end_data is end + 1
 
   CRGB color(0, 0, 0);
 
-  // If there's wrap-around
   if (end_data < start_data) {
     end_next = end_data;
     end_data = ARTNET_UNIVERSE_SIZE;
     start_next = 0;
-    
+
     sum = universe_out(start_data, end_data, dimmer_factor, pixel_per_section, color, data_index, led_index, current_universe, sum, white_mode);
     if (start_next != end_next) {
       data_index--;
@@ -258,6 +354,28 @@ uint16_t output_artnet(rlc_artnet artnet_var, uint8_t dimmer_mode, uint8_t white
 #endif
 #endif
   return sum;
+}
+
+uint16_t output_artnet(rlc_artnet artnet_var, uint8_t dimmer_mode, uint8_t white_mode) {
+  return output_universe_buffers(
+      artnet_var.get_section_number(),
+      artnet_var.get_start_channel(),
+      artnet_var.get_end_channel(),
+      artnet_var.get_current_data(),
+      artnet_var.get_next_data(),
+      dimmer_mode,
+      white_mode);
+}
+
+uint16_t output_espnow(rlc_espnow& espnow_var, uint8_t dimmer_mode, uint8_t white_mode) {
+  return output_universe_buffers(
+      espnow_var.get_section_number(),
+      espnow_var.get_start_channel(),
+      espnow_var.get_end_channel(),
+      espnow_var.get_current_data(),
+      espnow_var.get_next_data(),
+      dimmer_mode,
+      white_mode);
 }
 
 uint16_t universe_out(uint16_t start_index, uint16_t end_index, uint8_t dimmer_factor, uint16_t pixel_per_section, CRGB& color, uint16_t& data_index, uint16_t& led_index, uint8_t* data, uint16_t sum, uint8_t white_mode) {

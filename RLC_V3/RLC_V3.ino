@@ -31,6 +31,7 @@
 #include "leds.h"
 #include "nvm.h"
 #include "rlc_artnet.h"
+#include "rlc_espnow.h"
 #include "rotary_encoder_events.h"
 #include "segments.h"
 #include "soft_timer.h"
@@ -53,6 +54,7 @@ C_RGB rgb_val(STD_RED, STD_GREEN, STD_BLUE);
 c_cct cct_val;
 C_GRAD grad_val(0, 100, 100, 160, 100, 100);
 rlc_artnet artnet_var;
+rlc_espnow espnow_var;
 menu_structure main_sw;
 segments seg;
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
@@ -120,6 +122,8 @@ void startup_wrapper() {
       artnet_var.connect_wifi();
       artnet_var.set_current_fsm(CONNECTING);
       TimerManager.start(TIMER_CONNECTING_DOTS);
+    } else if (main_state == ESPNOW_PAGE) {
+      espnow_var.begin_espnow();
     }
   } else {
     for (int i = 0; i < steps; i++) {
@@ -201,13 +205,19 @@ void setup() {
   seg.init_segments();
   dmx_val.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
   artnet_var.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
+  espnow_var.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
   DEBUG_PRINTLN("SEGMENT INIT DONE");
 
   artnet_var.init(on_artnet_frame);
   DEBUG_PRINTLN("ARTNET INIT DONE");
 
+  espnow_var.init();
+  espnow_var.load_settings();
+  DEBUG_PRINTLN("ESPNOW INIT DONE");
+
   // read non volatile memory and set variables accordingly
   read_eeprom(hsv_val, rgb_val, cct_val, dmx_val, main_sw, artnet_var, seg, grad_val);
+  espnow_var.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
 
   extern uint32_t dmx_error_reboot_flag;
   extern uint16_t rtc_saved_dmx_address;

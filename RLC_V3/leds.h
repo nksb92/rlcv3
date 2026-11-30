@@ -85,6 +85,15 @@ void show_segments(uint16_t segs);
 uint16_t output_artnet(rlc_artnet artnet_var, uint8_t dimmer_mode, uint8_t white_mode);
 
 /**
+ * @brief Outputs ESP-NOW v2.0 DMX universe data to the configured LED segments.
+ * @param[in,out] espnow_var The ESP-NOW receiver state and universe buffers.
+ * @param[in] dimmer_mode Dimmer style configuration.
+ * @param[in] white_mode White channel handling mode.
+ * @return Sum of all channel outputs for fan calculation.
+ */
+uint16_t output_espnow(rlc_espnow& espnow_var, uint8_t dimmer_mode, uint8_t white_mode);
+
+/**
  * @brief Helper function to output a range of channels from a universe buffer.
  * @param[in] start_index Starting channel index.
  * @param[in] end_index Ending channel index.

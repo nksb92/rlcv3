@@ -18,6 +18,7 @@ enum {
   CCT_PAGE,        /**< Correlated Color Temperature page. */
   DMX_PAGE,        /**< DMX receiver config page. */
   ARTNET_PAGE,     /**< ArtNet receiver status/config page. */
+  ESPNOW_PAGE,     /**< ESP-NOW v2.0 wireless DMX receiver page. */
 #if NUM_PIXEL > 1
   GRAD_PAGE,       /**< Gradient generation page. */
 #endif
