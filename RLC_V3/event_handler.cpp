@@ -157,6 +157,7 @@ void process_event(const event_t* event) {
               break;
             case ESPNOW_PAGE:
               espnow_var.begin_espnow();
+              TimerManager.start(TIMER_CONNECTING_DOTS);
               break;
 #if NUM_PIXEL > 1
             case GRAD_PAGE:
@@ -280,6 +281,11 @@ void process_event(const event_t* event) {
                   espnow_var.add_rf_channel(delta_value);
                   break;
               }
+              if (espnow_var.get_current_fsm() == ESPNOW_RECEIVING && !espnow_var.is_receiving()) {
+                espnow_var.set_current_fsm(ESPNOW_WAITING);
+                espnow_var.set_dots(1);
+                TimerManager.start(TIMER_CONNECTING_DOTS);
+              }
               break;
 
 #if NUM_PIXEL > 1
@@ -396,7 +402,11 @@ void process_event(const event_t* event) {
     case EVT_CONNECTING_DOTS_TICK:
       if (!get_standby_status() && !get_saved_screen_state()) {
         display_show_submenu();
-        artnet_var.add_dot();
+        if (main_state == ARTNET_PAGE) {
+          artnet_var.add_dot();
+        } else if (main_state == ESPNOW_PAGE) {
+          espnow_var.add_dot();
+        }
       }
       break;
 
@@ -433,6 +443,30 @@ void process_event(const event_t* event) {
       artnet_var.set_current_fsm(CONNECTING);
       TimerManager.start(TIMER_SCROLL_TEXT);
       TimerManager.start(TIMER_CONNECTING_DOTS);
+      break;
+
+    case EVT_ESPNOW_RX_ACTIVE:
+      if (current_deepness == SUB_MENU && main_state == ESPNOW_PAGE) {
+        DEBUG_PRINTLN("ESPNOW RX ACTIVE");
+        espnow_var.set_current_fsm(ESPNOW_RECEIVING);
+        espnow_var.set_dots(3);
+        TimerManager.stop(TIMER_CONNECTING_DOTS);
+        if (!get_standby_status() && !get_saved_screen_state()) {
+          display_show_submenu();
+        }
+      }
+      break;
+
+    case EVT_ESPNOW_RX_LOST:
+      if (current_deepness == SUB_MENU && main_state == ESPNOW_PAGE) {
+        DEBUG_PRINTLN("ESPNOW RX LOST");
+        espnow_var.set_current_fsm(ESPNOW_WAITING);
+        espnow_var.set_dots(1);
+        TimerManager.start(TIMER_CONNECTING_DOTS);
+        if (!get_standby_status() && !get_saved_screen_state()) {
+          display_show_submenu();
+        }
+      }
       break;
 
     case EVT_SAVE_TO_NVM:

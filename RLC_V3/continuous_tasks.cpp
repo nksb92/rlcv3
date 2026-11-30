@@ -82,26 +82,30 @@ void handle_continuous_tasks() {
       }
       break;
 
-    case ESPNOW_PAGE: {
-      static bool last_rx_state = false;
-      static uint32_t last_ui_refresh_ms = 0;
+    case ESPNOW_PAGE:
       if (espnow_var.consume_frame()) {
         uint16_t last_rgb_sum = output_espnow(espnow_var, seg.get_dimmer_mode(), seg.get_white_mode());
 #ifdef FAN_USAGE
         fan.evaluate_sum(last_rgb_sum);
 #endif
       }
-      bool curr_rx_state = espnow_var.is_receiving();
-      uint32_t now_ms = millis();
-      if (curr_rx_state != last_rx_state || (now_ms - last_ui_refresh_ms) >= 500) {
-        last_rx_state = curr_rx_state;
-        last_ui_refresh_ms = now_ms;
-        if (!get_standby_status() && !get_saved_screen_state()) {
-          display_show_submenu();
-        }
+      switch (espnow_var.get_current_fsm()) {
+        case ESPNOW_WAITING:
+          if (espnow_var.is_receiving()) {
+            event_manager.post(EVT_ESPNOW_RX_ACTIVE);
+          }
+          break;
+
+        case ESPNOW_RECEIVING:
+          if (!espnow_var.is_receiving()) {
+            event_manager.post(EVT_ESPNOW_RX_LOST);
+          }
+          break;
+
+        default:
+          break;
       }
       break;
-    }
 
     default:
       break;

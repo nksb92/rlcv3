@@ -124,6 +124,7 @@ void startup_wrapper() {
       TimerManager.start(TIMER_CONNECTING_DOTS);
     } else if (main_state == ESPNOW_PAGE) {
       espnow_var.begin_espnow();
+      TimerManager.start(TIMER_CONNECTING_DOTS);
     }
   } else {
     for (int i = 0; i < steps; i++) {
