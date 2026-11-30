@@ -1,3 +1,8 @@
+/**
+ * @file event_handler.cpp
+ * @brief Implementation of the event-handling logic.
+ */
+
 #include "event_handler.h"
 
 #include "common.h"
@@ -12,15 +17,19 @@
 #include "fan_control.h"
 #endif
 
+#include "c_grad.h"
+
 // External references
 extern Adafruit_SSD1306 display;
 extern C_HSV hsv_val;
 extern C_RGB rgb_val;
+extern c_cct cct_val;
 extern rgb_dmx dmx_val;
 extern menu_structure main_sw;
 extern segments seg;
 extern rlc_artnet artnet_var;
 extern settings_menu option_menu;
+extern C_GRAD grad_val;
 
 int16_t delta_value = 0;
 
@@ -51,13 +60,28 @@ void process_event(const event_t* event) {
             case RGB_PAGE:
               rgb_val.next();
               break;
+            case CCT_PAGE:
+              cct_val.next();
+              break;
             case DMX_PAGE:
               break;
             case ARTNET_PAGE:
               artnet_var.next_selection();
               break;
+#if NUM_PIXEL > 1
+            case GRAD_PAGE:
+              grad_val.deeper();
+              break;
+#endif
             case SETTINGS_PAGE:
-              option_menu.deeper();
+              if (option_menu.get_deepness() == VALUE_SELECTION && option_menu.get_item() == RESET_OPTION && option_menu.get_reset_confirm() == 1) {
+                factory_reset();
+              } else {
+                if (option_menu.get_item() == RESET_OPTION) {
+                  option_menu.clear_reset_confirm();
+                }
+                option_menu.deeper();
+              }
               break;
           }
           display_show_submenu();
@@ -105,6 +129,12 @@ void process_event(const event_t* event) {
               fan.calc_rgb_speed(rgb_val.get_rgb());
 #endif
               break;
+            case CCT_PAGE:
+              cct_out(cct_val);
+#ifdef FAN_USAGE
+              fan.calc_cct_speed(cct_val);
+#endif
+              break;
             case DMX_PAGE:
               dmx_val.enable();
               dmx_val.reset();
@@ -117,11 +147,19 @@ void process_event(const event_t* event) {
                 TimerManager.start(TIMER_SCROLL_TEXT);
               }
               break;
+#if NUM_PIXEL > 1
+            case GRAD_PAGE:
+              grad_out(grad_val);
+              break;
+#endif
             case SETTINGS_PAGE:
               if (option_menu.get_item() == FIRMWARE) {
                 TimerManager.start(TIMER_RAINBOW_ANIM);
+              } else if (option_menu.get_item() == SEGMENTS) {
+                show_segments(seg.get_num_seg());
+              } else {
+                rgb_out(rgb_val.get_rgb(), 0);
               }
-              show_segments(seg.get_num_seg());
               break;
           }
           display_show_submenu();
@@ -133,7 +171,7 @@ void process_event(const event_t* event) {
       DEBUG_PRINTLN("DOUBLE PRESS");
       TimerManager.restart(TIMER_DISPLAY_STANDBY);
 
-      if (current_deepness == SUB_MENU && main_state != SETTINGS_PAGE) {
+      if (current_deepness == SUB_MENU) {
         event_manager.post(EVT_SAVE_TO_NVM);
       }
       break;
@@ -188,6 +226,21 @@ void process_event(const event_t* event) {
 #endif
               break;
 
+            case CCT_PAGE:
+              switch (cct_val.get_current()) {
+                case CCT_KELVIN:
+                  cct_val.add_kelvin(delta_value);
+                  break;
+                case CCT_BRIGHTNESS:
+                  cct_val.add_brightness(delta_value);
+                  break;
+              }
+              cct_out(cct_val);
+#ifdef FAN_USAGE
+              fan.calc_cct_speed(cct_val);
+#endif
+              break;
+
             case DMX_PAGE:
               dmx_val.add_to_adress(delta_value);
 
@@ -204,25 +257,75 @@ void process_event(const event_t* event) {
               }
               break;
 
+#if NUM_PIXEL > 1
+            case GRAD_PAGE:
+              switch (grad_val.get_deepness()) {
+                case GRAD_ITEM_SELECTION:
+                  grad_val.add_setting(delta_value);
+                  break;
+                case GRAD_VALUE_SELECTION:
+                  grad_val.add_value(delta_value);
+                  grad_out(grad_val);
+                  break;
+              }
+              break;
+#endif
+
             case SETTINGS_PAGE:
               switch (option_menu.get_deepness()) {
                 case ITEM_SELECTION:
                   option_menu.add_setting(delta_value);
                   if (option_menu.get_item() == SEGMENTS) {
                     show_segments(seg.get_num_seg());
-                  }
-                  if (option_menu.get_item() == FIRMWARE) {
+                  } else if (option_menu.get_item() == FIRMWARE) {
                     TimerManager.start(TIMER_RAINBOW_ANIM);
                   } else {
                     TimerManager.stop(TIMER_RAINBOW_ANIM);
+                    rgb_out(rgb_val.get_rgb(), 0);
                   }
                   break;
                 case VALUE_SELECTION:
                   if (option_menu.get_item() == SEGMENTS) {
                     seg.add_seg(delta_value);
                     show_segments(seg.get_num_seg());
-                    dmx_val.set_number_segments(seg.get_num_seg());
-                    artnet_var.set_number_segments(seg.get_num_seg());
+                    dmx_val.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
+                    artnet_var.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
+                  } else if (option_menu.get_item() == DIMMER_OPTION) {
+                    seg.add_dimmer_mode(delta_value);
+                    dmx_val.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
+                    artnet_var.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
+                  } else if (option_menu.get_item() == WHITE_OPTION) {
+                    seg.add_white_mode(delta_value);
+                    dmx_val.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
+                    artnet_var.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
+                  } else if (option_menu.get_item() == VALUE_MODE_OPTION) {
+                    uint8_t old_mode = seg.get_value_mode();
+                    seg.add_value_mode(delta_value);
+                    if (old_mode != seg.get_value_mode()) {
+                      if (seg.get_value_mode() == VALUE_PERCENTAGE) {
+                        hsv_val.set_sat(map(hsv_val.get_sat(), 0, 255, 0, 100));
+                        hsv_val.set_val(map(hsv_val.get_val(), 0, 255, 0, 100));
+                        cct_val.set_brightness(map(cct_val.get_brightness(), 0, 255, 0, 100));
+#if NUM_PIXEL > 1
+                        grad_val.set_start_sat(map(grad_val.get_start_sat(), 0, 255, 0, 100));
+                        grad_val.set_start_val(map(grad_val.get_start_val(), 0, 255, 0, 100));
+                        grad_val.set_end_sat(map(grad_val.get_end_sat(), 0, 255, 0, 100));
+                        grad_val.set_end_val(map(grad_val.get_end_val(), 0, 255, 0, 100));
+#endif
+                      } else {
+                        hsv_val.set_sat(map(hsv_val.get_sat(), 0, 100, 0, 255));
+                        hsv_val.set_val(map(hsv_val.get_val(), 0, 100, 0, 255));
+                        cct_val.set_brightness(map(cct_val.get_brightness(), 0, 100, 0, 255));
+#if NUM_PIXEL > 1
+                        grad_val.set_start_sat(map(grad_val.get_start_sat(), 0, 100, 0, 255));
+                        grad_val.set_start_val(map(grad_val.get_start_val(), 0, 100, 0, 255));
+                        grad_val.set_end_sat(map(grad_val.get_end_sat(), 0, 100, 0, 255));
+                        grad_val.set_end_val(map(grad_val.get_end_val(), 0, 100, 0, 255));
+#endif
+                      }
+                    }
+                  } else if (option_menu.get_item() == RESET_OPTION) {
+                    option_menu.add_reset_confirm(delta_value);
                   }
                   break;
               }
@@ -306,7 +409,7 @@ void process_event(const event_t* event) {
 
     case EVT_SAVE_TO_NVM:
       DEBUG_PRINTLN("SAVE TO NVM");
-      write_eeprom(hsv_val, rgb_val, dmx_val, main_sw, artnet_var, seg);
+      write_eeprom(hsv_val, rgb_val, cct_val, dmx_val, main_sw, artnet_var, seg, grad_val);
       display_saved_status(display);
       display_enter_saved_screen();
       break;

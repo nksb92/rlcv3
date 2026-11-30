@@ -1,37 +1,27 @@
-/*
-
-  Project:          RLC_V3
-  Author:           Niko Kassubek
-  Microcontroller:  SeeedStudio XIAO ESP32-C3
-
-*/
-
-/*
-  Architecture Overview:
-  This project utilizes a hybrid Event-Driven architecture combined with a polling loop for real-time tasks.
-
-  1. Event System: User inputs (Rotary Encoder), Timers, and System changes generate events posted to a queue (EventManager).
-  2. Event Handler: The main loop processes these events to update the application state (Menu, LED values, Settings) and trigger UI updates.
-  3. Continuous Tasks: High-bandwidth tasks like DMX and ArtNet processing run continuously in the main loop to ensure low latency.
-  4. Modularity: Hardware abstraction layers exist for Display, LEDs, DMX, and NVM (EEPROM), keeping the main logic decoupled from hardware specifics.
-*/
-
-/* ************ LIBRARY DEPENDENCIES ************ **
-
-  Make sure, to have these library versions installed,
-  otherwise it may break this code!
-
-  esp core:             version 3.30.3
-
-  Adafruit GFX Library: version 1.12.1
-  Adafruit NeoPixel:    version 1.13.0
-  Adafruit SSD1306:     version 2.5.14
-  ArtnetWifi:           version 1.6.1
-  EncoderButton:        version 1.0.6
-  FastLED:              version 3.9.16
-  esp_dmx:              version 4.1.0 -> needs fix https://github.com/someweisguy/esp_dmx/issues/181#issuecomment-2619261884
-
-** ************ LIBRARY DEPENDENCIES ************ */
+/**
+ * @file RLC_V3.ino
+ * @brief Main entry point and initialization logic for the RLC_V3 hybrid LED controller.
+ * @author Niko Kassubek
+ * @date 2026
+ * 
+ * @section overview Architecture Overview
+ * This project utilizes a hybrid Event-Driven architecture combined with a polling loop for real-time tasks.
+ * 1. Event System: User inputs (Rotary Encoder), Timers, and System changes generate events posted to a queue (EventManager).
+ * 2. Event Handler: The main loop processes these events to update the application state (Menu, LED values, Settings) and trigger UI updates.
+ * 3. Continuous Tasks: High-bandwidth tasks like DMX and ArtNet processing run continuously in the main loop to ensure low latency.
+ * 4. Modularity: Hardware abstraction layers exist for Display, LEDs, DMX, and NVM (EEPROM), keeping the main logic decoupled from hardware specifics.
+ * 
+ * @section dependencies Library Dependencies
+ * Make sure to have these library versions installed, otherwise compilation or behavior may break:
+ * - ESP32 Core: version 3.30.3
+ * - Adafruit GFX Library: version 1.12.1
+ * - Adafruit NeoPixel: version 1.13.0
+ * - Adafruit SSD1306: version 2.5.14
+ * - ArtnetWifi: version 1.6.1
+ * - EncoderButton: version 1.0.6
+ * - FastLED: version 3.9.16
+ * - esp_dmx: version 4.1.0 (requires fix for ESP32-C3)
+ */
 
 #include "continuous_tasks.h"
 #include "display.h"
@@ -44,6 +34,8 @@
 #include "rotary_encoder_events.h"
 #include "segments.h"
 #include "soft_timer.h"
+#include "c_cct.h"
+#include "c_grad.h"
 
 #ifdef FAN_USAGE
 #include "fan_control.h"
@@ -52,11 +44,14 @@
 #include "common.h"
 
 // --- Globals: State ---
+/** @brief Flag indicating if new ArtNet data has been received. */
 bool artnet_data = false;
 
 // --- Globals: Objects ---
 C_HSV hsv_val(STD_HUE, STD_SAT, STD_VAL);
 C_RGB rgb_val(STD_RED, STD_GREEN, STD_BLUE);
+c_cct cct_val;
+C_GRAD grad_val(0, 100, 100, 160, 100, 100);
 rlc_artnet artnet_var;
 menu_structure main_sw;
 segments seg;
@@ -70,6 +65,14 @@ fan_control fan;
 #endif
 
 void startup_wrapper();
+
+/**
+ * @brief Executes the startup animation and fade-in logic for LEDs and display.
+ * 
+ * Gradually fades in the LEDs depending on the active mode (HSV, RGB, CCT, Gradient)
+ * and displays the startup splash screen on the OLED. If ArtNet mode is configured,
+ * it kicks off the WiFi connection sequence.
+ */
 void startup_wrapper() {
   uint8_t current_deepness = main_sw.get_deepness();
   uint8_t main_state = main_sw.get_current();
@@ -88,6 +91,28 @@ void startup_wrapper() {
       } else if (RGB_PAGE == main_state) {
         int factor = map(i, 0, steps, 0, 255);
         rgb_out(rgb_val.get_rgb(), factor);
+      } else if (CCT_PAGE == main_state) {
+        c_cct temp_cct = cct_val;
+        int br = map(i, 0, steps, 0, cct_val.get_brightness());
+        temp_cct.set_brightness(br);
+        cct_out(temp_cct);
+      } else if (GRAD_PAGE == main_state) {
+        C_GRAD temp_grad = grad_val;
+        int s_v = map(i, 0, steps, 0, grad_val.get_start_val());
+        int e_v = map(i, 0, steps, 0, grad_val.get_end_val());
+        temp_grad.set_start_val(s_v);
+        temp_grad.set_end_val(e_v);
+        grad_out(temp_grad);
+      } else if (SETTINGS_PAGE == main_state) {
+        if (i == steps) {
+          if (option_menu.get_item() == SEGMENTS) {
+            show_segments(seg.get_num_seg());
+          } else if (option_menu.get_item() == FIRMWARE) {
+            TimerManager.start(TIMER_RAINBOW_ANIM);
+          } else {
+            rgb_out(rgb_val.get_rgb(), 0);
+          }
+        }
       }
       delay(FRAME_DELAY);
     }
@@ -104,6 +129,16 @@ void startup_wrapper() {
   }
 }
 
+/**
+ * @brief Callback function triggered when an ArtNet packet is received.
+ * 
+ * Maps received ArtNet universe data to the current or next segment configuration.
+ * 
+ * @param[in] universe The ArtNet universe number.
+ * @param[in] length The length of the DMX data.
+ * @param[in] sequence The sequence number of the ArtNet packet.
+ * @param[in] data Pointer to the DMX channel data buffer.
+ */
 void on_artnet_frame(uint16_t universe, uint16_t length, uint8_t sequence, uint8_t* data) {
   uint16_t current_universe = artnet_var.get_start_universe();
   if (universe == current_universe) {
@@ -114,6 +149,13 @@ void on_artnet_frame(uint16_t universe, uint16_t length, uint8_t sequence, uint8
   artnet_data = true;
 }
 
+/**
+ * @brief Main Arduino initialization routine.
+ * 
+ * Configures system peripherals (Serial, I2C, SPI), initializes sub-systems (fan, event manager,
+ * timers, UI, EEPROM, display, LEDs, encoder, DMX, segments, ArtNet), loads saved state from EEPROM,
+ * and boots the display standby timers.
+ */
 void setup() {
 // init fan instantly
 #ifdef DEBUGGING_ENABLED
@@ -157,13 +199,29 @@ void setup() {
   DEBUG_PRINTLN("DMX INIT DONE");
 
   seg.init_segments();
+  dmx_val.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
+  artnet_var.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
   DEBUG_PRINTLN("SEGMENT INIT DONE");
 
   artnet_var.init(on_artnet_frame);
   DEBUG_PRINTLN("ARTNET INIT DONE");
 
   // read non volatile memory and set variables accordingly
-  read_eeprom(hsv_val, rgb_val, dmx_val, main_sw, artnet_var, seg);
+  read_eeprom(hsv_val, rgb_val, cct_val, dmx_val, main_sw, artnet_var, seg, grad_val);
+
+  extern uint32_t dmx_error_reboot_flag;
+  extern uint16_t rtc_saved_dmx_address;
+  extern uint8_t rtc_consecutive_reboots;
+  
+  if (dmx_error_reboot_flag == 0x12345678) {
+    dmx_error_reboot_flag = 0; // Clear the flag
+    dmx_val.set_start_address(rtc_saved_dmx_address); // Restore the actively set (unsaved) address
+    main_sw.set_current(DMX_PAGE); // Force the DMX page
+    main_sw.set_deepness(SUB_MENU); // Enter the menu so it's active
+  } else {
+    // Normal cold boot or user reboot, reset the fail counter
+    rtc_consecutive_reboots = 0;
+  }
 
   startup_wrapper();
 
@@ -178,6 +236,8 @@ void setup() {
       fan.calc_hsv_speed(hsv_val);
     } else if (main_sw.get_current() == RGB_PAGE) {
       fan.calc_rgb_speed(rgb_val.get_rgb());
+    } else if (main_sw.get_current() == CCT_PAGE) {
+      fan.calc_cct_speed(cct_val);
     }
   }
 #endif
@@ -185,6 +245,12 @@ void setup() {
   DEBUG_PRINTLN("Startup complete.");
 }
 
+/**
+ * @brief Main Arduino program loop.
+ * 
+ * Periodically updates the rotary encoder state, checks and posts elapsed software timer events,
+ * dispatches and processes pending queue events, and executes continuous low-latency tasks (DMX, ArtNet).
+ */
 void loop() {
   enc_button.update();
 

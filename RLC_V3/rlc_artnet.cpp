@@ -1,3 +1,8 @@
+/**
+ * @file rlc_artnet.cpp
+ * @brief Implementation of ArtNet over WiFi control receiver.
+ */
+
 #include "rlc_artnet.h"
 
 #include "WiFiType.h"
@@ -58,7 +63,7 @@ void rlc_artnet::add_universe(int value) {
   } else {
     current_universe = temp;
   }
-  if (channel_start + used_channel > UNIVERSE_SIZE) {
+  if (channel_start + used_channel - 1 > LAST_DMX_ADDRESS) {
     last_used_universe = current_universe + 1;
   } else {
     last_used_universe = current_universe;
@@ -76,9 +81,9 @@ void rlc_artnet::add_channel(int value) {
     channel_start = temp;
   }
 
-  if (channel_start + used_channel > UNIVERSE_SIZE) {
+  if (channel_start + used_channel - 1 > LAST_DMX_ADDRESS) {
     last_used_universe = current_universe + 1;
-    last_channel = ((channel_start + used_channel) % LAST_DMX_ADDRESS) - 1;  // - 1 -> because 0 is not a valid address
+    last_channel = channel_start + used_channel - 1 - LAST_DMX_ADDRESS;
   } else {
     last_used_universe = current_universe;
     last_channel = channel_start + used_channel - 1;
@@ -165,9 +170,17 @@ uint8_t* rlc_artnet::get_next_data() {
 
 /* SETTER FUNCTIONS */
 /* --------------------------------------------------------------- */
-void rlc_artnet::set_number_segments(uint16_t _segments) {
+void rlc_artnet::set_number_segments(uint16_t _segments, uint8_t dimmer_mode, uint8_t white_mode) {
   number_segments = _segments;
-  used_channel = number_segments * 3 + 1;  // RGB for each segment + one channel for dimmer
+  uint8_t channels_per_seg = 3;
+#if LED_COLOR_TYPE == LED_COLOR_TYPE_RGBW
+  if (white_mode == 1) channels_per_seg = 4; // WHITE_ONE_CH
+#elif LED_COLOR_TYPE == LED_COLOR_TYPE_RGBCCT
+  if (white_mode == 1) channels_per_seg = 4; // WHITE_ONE_CH
+  else if (white_mode == 2) channels_per_seg = 5; // WHITE_TWO_CH
+#endif
+
+  used_channel = number_segments * channels_per_seg + (dimmer_mode == 2 ? 0 : 1); // RGB_ONLY has no dimmer
   last_address = UNIVERSE_SIZE - used_channel;
   // update values
   add_channel(0);
@@ -175,11 +188,11 @@ void rlc_artnet::set_number_segments(uint16_t _segments) {
 }
 
 void rlc_artnet::set_current_universe(uint8_t* data) {
-  memcpy(data_current_universe, data, UNIVERSE_SIZE);
+  memcpy(data_current_universe, data, ARTNET_UNIVERSE_SIZE);
 }
 
 void rlc_artnet::set_next_universe(uint8_t* data) {
-  memcpy(data_next_universe, data, UNIVERSE_SIZE);
+  memcpy(data_next_universe, data, ARTNET_UNIVERSE_SIZE);
 }
 
 void rlc_artnet::set_current_fsm(uint8_t val) {
