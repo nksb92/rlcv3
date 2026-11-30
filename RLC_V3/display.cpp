@@ -14,7 +14,6 @@
 
 uint8_t offset = 5;
 uint8_t offset_y = 26;
-#define ESPNOW_MENU 250
 #if NUM_PIXEL > 1
 uint8_t MENU_ORDER[] = {LEFT_END_MENU, HSV_MENU, RGB_MENU, CCT_MENU, DMX_MENU, ARTNET_REC_MENU, ESPNOW_MENU, GRAD_MENU, SETTINGS_MENU, RIGHT_END_MENU};
 #else
@@ -360,22 +359,6 @@ void display_startup(Adafruit_SSD1306& dp) {
   current_frame = (current_frame + 1) % STARTUP_ANIMATION_COUNT;
 }
 
-static void draw_main_menu_item(Adafruit_SSD1306& dp, uint8_t item_id, int16_t x_offset) {
-  if (item_id == ESPNOW_MENU) {
-    dp.setFont(&FreeMonoBold9pt7b);
-    dp.setTextColor(WHITE);
-    dp.setCursor(48 + x_offset, 18);
-    dp.print("NOW");
-    return;
-  }
-  dp.drawBitmap(X_Y_MATRIX_MAIN_MENU[item_id][x] + x_offset,
-                X_Y_MATRIX_MAIN_MENU[item_id][y],
-                BITMAP_MAIN_MENU_ARRAY[item_id],
-                W_H_MATRIX_MAIN_MENU[item_id][WIDTH],
-                W_H_MATRIX_MAIN_MENU[item_id][HEIGHT],
-                1);
-}
-
 // index 0-4
 void display_menu(Adafruit_SSD1306& dp, uint8_t index) {
   // entry zero is the left arrow for indicating left end of menu
@@ -396,9 +379,24 @@ void display_menu(Adafruit_SSD1306& dp, uint8_t index) {
   dp.drawBitmap(44, 1, BITMAP_MAIN_MENU_SEL, 40, 23, 1);
   // dp.drawBitmap(6 + previos * 24, 29, BITMAP_SCROLLBAR_HANDLE, 7, 3, 1);
 
-  draw_main_menu_item(dp, MENU_ORDER[previos], -42);
-  draw_main_menu_item(dp, MENU_ORDER[index], 0);
-  draw_main_menu_item(dp, MENU_ORDER[next], 42);
+  dp.drawBitmap(X_Y_MATRIX_MAIN_MENU[MENU_ORDER[previos]][x] - 42,
+                X_Y_MATRIX_MAIN_MENU[MENU_ORDER[previos]][y],
+                BITMAP_MAIN_MENU_ARRAY[MENU_ORDER[previos]],
+                W_H_MATRIX_MAIN_MENU[MENU_ORDER[previos]][WIDTH],
+                W_H_MATRIX_MAIN_MENU[MENU_ORDER[previos]][HEIGHT],
+                1);
+  dp.drawBitmap(X_Y_MATRIX_MAIN_MENU[MENU_ORDER[index]][x],
+                X_Y_MATRIX_MAIN_MENU[MENU_ORDER[index]][y],
+                BITMAP_MAIN_MENU_ARRAY[MENU_ORDER[index]],
+                W_H_MATRIX_MAIN_MENU[MENU_ORDER[index]][WIDTH],
+                W_H_MATRIX_MAIN_MENU[MENU_ORDER[index]][HEIGHT],
+                1);
+  dp.drawBitmap(X_Y_MATRIX_MAIN_MENU[MENU_ORDER[next]][x] + 42,
+                X_Y_MATRIX_MAIN_MENU[MENU_ORDER[next]][y],
+                BITMAP_MAIN_MENU_ARRAY[MENU_ORDER[next]],
+                W_H_MATRIX_MAIN_MENU[MENU_ORDER[next]][WIDTH],
+                W_H_MATRIX_MAIN_MENU[MENU_ORDER[next]][HEIGHT],
+                1);
 
   dp.display();
 }
@@ -537,63 +535,75 @@ void display_espnow_rec(Adafruit_SSD1306& dp, rlc_espnow& espnow_var) {
   uint16_t end_c = espnow_var.get_end_channel();
   uint8_t rf_ch = espnow_var.get_rf_channel();
   uint8_t sel = espnow_var.get_current_sel();
-  bool rx_ok = espnow_var.is_receiving();
+  uint8_t dots = espnow_var.get_number_dots();
 
   dp.clearDisplay();
+  dp.setTextColor(WHITE);
+  dp.setFont(&FreeMonoBold9pt7b);
   dp.stopscroll();
 
-  // Top bar (5x7 built-in font): hw channel + raw RX count + status badge
-  dp.setFont(NULL);
-  dp.setTextSize(1);
-  dp.setTextColor(WHITE);
-  dp.setCursor(0, 1);
-  dp.print("C");
-  dp.print(rf_ch);
-  dp.print("/");
-  dp.print(espnow_var.get_hw_rf_channel());
-
-  dp.setCursor(36, 1);
-  if (!espnow_var.is_active()) {
-    dp.print("E:");
-    dp.print((int)espnow_var.get_last_init_err(), HEX);
-  } else {
-    dp.print("P:");
-    dp.print((unsigned long)(espnow_var.get_raw_cb_count() % 10000));
+  switch (dots) {
+    case 1:
+      dp.drawBitmap(X_Y_MATRIX_ICONS[WIFI_SYMBOL_1][x],
+                    X_Y_MATRIX_ICONS[WIFI_SYMBOL_1][y],
+                    BITMAP_ICONS_ARRAY[WIFI_SYMBOL_1],
+                    W_H_MATRIX_ICONS[WIFI_SYMBOL_1][WIDTH],
+                    W_H_MATRIX_ICONS[WIFI_SYMBOL_1][HEIGHT],
+                    1);
+      break;
+    case 2:
+      dp.drawBitmap(X_Y_MATRIX_ICONS[WIFI_SYMBOL_2][x],
+                    X_Y_MATRIX_ICONS[WIFI_SYMBOL_2][y],
+                    BITMAP_ICONS_ARRAY[WIFI_SYMBOL_2],
+                    W_H_MATRIX_ICONS[WIFI_SYMBOL_2][WIDTH],
+                    W_H_MATRIX_ICONS[WIFI_SYMBOL_2][HEIGHT],
+                    1);
+      break;
+    case 3:
+    default:
+      dp.drawBitmap(X_Y_MATRIX_ICONS[WIFI_SYMBOL_3][x],
+                    X_Y_MATRIX_ICONS[WIFI_SYMBOL_3][y],
+                    BITMAP_ICONS_ARRAY[WIFI_SYMBOL_3],
+                    W_H_MATRIX_ICONS[WIFI_SYMBOL_3][WIDTH],
+                    W_H_MATRIX_ICONS[WIFI_SYMBOL_3][HEIGHT],
+                    1);
+      break;
   }
 
-  if (rx_ok) {
-    dp.fillRect(102, 0, 26, 9, WHITE);
-    dp.setTextColor(BLACK);
-    dp.setCursor(109, 1);
-    dp.print("RX");
-    dp.setTextColor(WHITE);
-  } else {
-    dp.drawRect(98, 0, 30, 9, WHITE);
-    dp.setCursor(101, 1);
-    dp.print("WAIT");
+  dp.drawBitmap(X_Y_MATRIX_SUB_MENU[NMBR_ESPNOW_PAGE][x],
+                X_Y_MATRIX_SUB_MENU[NMBR_ESPNOW_PAGE][y],
+                BITMAP_SUB_MENU_ARRAY[NMBR_ESPNOW_PAGE],
+                W_H_MATRIX_SUB_MENU[NMBR_ESPNOW_PAGE][WIDTH],
+                W_H_MATRIX_SUB_MENU[NMBR_ESPNOW_PAGE][HEIGHT],
+                1);
+
+  switch (sel) {
+    case ESPNOW_SEL_UNIVERSE: {
+      dp.setCursor(2, 28);
+      dp.print("U:");
+      dp.setCursor(23, 28);
+      String buf_uni = String(start_u) + String("-") + String(end_u);
+      dp.print(buf_uni);
+      break;
+    }
+
+    case ESPNOW_SEL_CHANNEL: {
+      dp.setCursor(2, 28);
+      dp.print("C:");
+      dp.setCursor(23, 28);
+      String buf_chan = String(start_c) + String("-") + String(end_c);
+      dp.print(buf_chan);
+      break;
+    }
+
+    case ESPNOW_SEL_RF_CHANNEL: {
+      dp.setCursor(2, 28);
+      dp.print("RF:");
+      dp.setCursor(35, 28);
+      dp.print(rf_ch);
+      break;
+    }
   }
-
-  dp.drawFastHLine(0, 11, SCREEN_WIDTH, WHITE);
-
-  // Bottom bar: active editable parameter
-  dp.setFont(&FreeMonoBold9pt7b);
-  dp.setTextColor(WHITE);
-  String line;
-  if (sel == ESPNOW_SEL_UNIVERSE) {
-    line = (start_u == end_u) ? ("U:" + String(start_u)) : ("U:" + String(start_u) + "-" + String(end_u));
-  } else if (sel == ESPNOW_SEL_CHANNEL) {
-    line = "C:" + String(start_c) + "-" + String(end_c);
-  } else {
-    line = "RF CH:" + String(rf_ch);
-  }
-
-  int16_t x1, y1;
-  uint16_t w, h;
-  dp.getTextBounds(line, 0, 0, &x1, &y1, &w, &h);
-  int16_t cursor_x = (SCREEN_WIDTH - (int16_t)w) / 2;
-  if (cursor_x < 0) cursor_x = 0;
-  dp.setCursor(cursor_x, 28);
-  dp.print(line);
 
   dp.display();
 }
