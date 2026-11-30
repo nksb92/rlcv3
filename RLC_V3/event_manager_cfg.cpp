@@ -30,6 +30,8 @@ const event_cfg_t event_config[] = {
     {EVT_LEAVE_SAVED_SCREEN, "ShowSaved", EVT_PRIORITY_HIGH, false},
     {EVT_WIFI_CONNECTED, "WifiConnected", EVT_PRIORITY_NORMAL, false},
     {EVT_WIFI_DISCONNECTED, "WifiDisconnected", EVT_PRIORITY_NORMAL, false},
+    {EVT_ESPNOW_RX_ACTIVE, "EspNowRxActive", EVT_PRIORITY_NORMAL, false},
+    {EVT_ESPNOW_RX_LOST, "EspNowRxLost", EVT_PRIORITY_NORMAL, false},
 };
 
 const uint8_t event_config_count = sizeof(event_config) / sizeof(event_config[0]);

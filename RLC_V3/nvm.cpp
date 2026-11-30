@@ -51,6 +51,7 @@ void init_eeprom() {
 }
 
 void factory_reset() {
+  rlc_espnow::clear_settings();
   EEPROM.begin(EEPROM_ADDRESSES);
   for (int i = 0; i < EEPROM_ADDRESSES; i++) {
     EEPROM.write(i, 255);

@@ -15,6 +15,7 @@ extern c_cct cct_val;
 extern rgb_dmx dmx_val;
 extern menu_structure main_sw;
 extern rlc_artnet artnet_var;
+extern rlc_espnow espnow_var;
 extern segments seg;
 extern settings_menu option_menu;
 extern C_GRAD grad_val;
@@ -52,6 +53,9 @@ void display_show_submenu() {
       break;
     case ARTNET_PAGE:
       display_artnet_rec(display, artnet_var, page);
+      break;
+    case ESPNOW_PAGE:
+      display_espnow_rec(display, espnow_var);
       break;
 #if NUM_PIXEL > 1
     case GRAD_PAGE:

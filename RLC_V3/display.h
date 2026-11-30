@@ -114,6 +114,13 @@ void display_menu(Adafruit_SSD1306& dp, uint8_t index);
 void display_artnet_rec(Adafruit_SSD1306& dp, rlc_artnet artnet_var, uint8_t menu_index);
 
 /**
+ * @brief Renders the ESP-NOW receiver status and configuration page.
+ * @param[in,out] dp Reference to the Adafruit_SSD1306 display object.
+ * @param[in] espnow_var The ESP-NOW receiver state object.
+ */
+void display_espnow_rec(Adafruit_SSD1306& dp, rlc_espnow& espnow_var);
+
+/**
  * @brief Performs screen text scrolling animations.
  */
 void scroll();

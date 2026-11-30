@@ -35,6 +35,8 @@ typedef enum {
   EVT_LEAVE_SAVED_SCREEN,     /**< Re-render normal menu after splash screen duration. */
   EVT_WIFI_CONNECTED,         /**< ArtNet WiFi connection established. */
   EVT_WIFI_DISCONNECTED,      /**< ArtNet WiFi connection lost. */
+  EVT_ESPNOW_RX_ACTIVE,       /**< Matching ESP-NOW DMX stream detected. */
+  EVT_ESPNOW_RX_LOST,         /**< Matching ESP-NOW DMX stream timed out. */
 
   EVT_COUNT  /**< Total number of event types. */
 } event_id_t;

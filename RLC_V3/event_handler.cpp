@@ -28,6 +28,7 @@ extern rgb_dmx dmx_val;
 extern menu_structure main_sw;
 extern segments seg;
 extern rlc_artnet artnet_var;
+extern rlc_espnow espnow_var;
 extern settings_menu option_menu;
 extern C_GRAD grad_val;
 
@@ -68,6 +69,9 @@ void process_event(const event_t* event) {
             case ARTNET_PAGE:
               artnet_var.next_selection();
               break;
+            case ESPNOW_PAGE:
+              espnow_var.next_selection();
+              break;
 #if NUM_PIXEL > 1
             case GRAD_PAGE:
               grad_val.deeper();
@@ -104,6 +108,10 @@ void process_event(const event_t* event) {
           if (artnet_var.get_current_fsm() == CONNECTING || artnet_var.get_current_fsm() == ARTNET_CONNECTED) {
             artnet_var.stop_artnet();
             artnet_var.set_current_fsm(MENU);
+          }
+
+          if (espnow_var.is_active()) {
+            espnow_var.stop_espnow();
           }
 
           TimerManager.stop(TIMER_SCROLL_TEXT);
@@ -146,6 +154,10 @@ void process_event(const event_t* event) {
                 TimerManager.start(TIMER_CONNECTING_DOTS);
                 TimerManager.start(TIMER_SCROLL_TEXT);
               }
+              break;
+            case ESPNOW_PAGE:
+              espnow_var.begin_espnow();
+              TimerManager.start(TIMER_CONNECTING_DOTS);
               break;
 #if NUM_PIXEL > 1
             case GRAD_PAGE:
@@ -257,6 +269,25 @@ void process_event(const event_t* event) {
               }
               break;
 
+            case ESPNOW_PAGE:
+              switch (espnow_var.get_current_sel()) {
+                case ESPNOW_SEL_UNIVERSE:
+                  espnow_var.add_universe(delta_value);
+                  break;
+                case ESPNOW_SEL_CHANNEL:
+                  espnow_var.add_channel(delta_value);
+                  break;
+                case ESPNOW_SEL_RF_CHANNEL:
+                  espnow_var.add_rf_channel(delta_value);
+                  break;
+              }
+              if (espnow_var.get_current_fsm() == ESPNOW_RECEIVING && !espnow_var.is_receiving()) {
+                espnow_var.set_current_fsm(ESPNOW_WAITING);
+                espnow_var.set_dots(1);
+                TimerManager.start(TIMER_CONNECTING_DOTS);
+              }
+              break;
+
 #if NUM_PIXEL > 1
             case GRAD_PAGE:
               switch (grad_val.get_deepness()) {
@@ -290,14 +321,17 @@ void process_event(const event_t* event) {
                     show_segments(seg.get_num_seg());
                     dmx_val.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
                     artnet_var.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
+                    espnow_var.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
                   } else if (option_menu.get_item() == DIMMER_OPTION) {
                     seg.add_dimmer_mode(delta_value);
                     dmx_val.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
                     artnet_var.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
+                    espnow_var.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
                   } else if (option_menu.get_item() == WHITE_OPTION) {
                     seg.add_white_mode(delta_value);
                     dmx_val.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
                     artnet_var.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
+                    espnow_var.set_number_segments(seg.get_num_seg(), seg.get_dimmer_mode(), seg.get_white_mode());
                   } else if (option_menu.get_item() == VALUE_MODE_OPTION) {
                     uint8_t old_mode = seg.get_value_mode();
                     seg.add_value_mode(delta_value);
@@ -368,7 +402,11 @@ void process_event(const event_t* event) {
     case EVT_CONNECTING_DOTS_TICK:
       if (!get_standby_status() && !get_saved_screen_state()) {
         display_show_submenu();
-        artnet_var.add_dot();
+        if (main_state == ARTNET_PAGE) {
+          artnet_var.add_dot();
+        } else if (main_state == ESPNOW_PAGE) {
+          espnow_var.add_dot();
+        }
       }
       break;
 
@@ -407,9 +445,34 @@ void process_event(const event_t* event) {
       TimerManager.start(TIMER_CONNECTING_DOTS);
       break;
 
+    case EVT_ESPNOW_RX_ACTIVE:
+      if (current_deepness == SUB_MENU && main_state == ESPNOW_PAGE) {
+        DEBUG_PRINTLN("ESPNOW RX ACTIVE");
+        espnow_var.set_current_fsm(ESPNOW_RECEIVING);
+        espnow_var.set_dots(3);
+        TimerManager.stop(TIMER_CONNECTING_DOTS);
+        if (!get_standby_status() && !get_saved_screen_state()) {
+          display_show_submenu();
+        }
+      }
+      break;
+
+    case EVT_ESPNOW_RX_LOST:
+      if (current_deepness == SUB_MENU && main_state == ESPNOW_PAGE) {
+        DEBUG_PRINTLN("ESPNOW RX LOST");
+        espnow_var.set_current_fsm(ESPNOW_WAITING);
+        espnow_var.set_dots(1);
+        TimerManager.start(TIMER_CONNECTING_DOTS);
+        if (!get_standby_status() && !get_saved_screen_state()) {
+          display_show_submenu();
+        }
+      }
+      break;
+
     case EVT_SAVE_TO_NVM:
       DEBUG_PRINTLN("SAVE TO NVM");
       write_eeprom(hsv_val, rgb_val, cct_val, dmx_val, main_sw, artnet_var, seg, grad_val);
+      espnow_var.save_settings();
       display_saved_status(display);
       display_enter_saved_screen();
       break;

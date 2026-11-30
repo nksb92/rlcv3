@@ -84,7 +84,7 @@
 // Note: To change the chipset type or LED class (e.g. NeoPixelBus features/methods),
 // refer to the instantiation in leds.cpp.
 
-#define LED_COLOR_TYPE LED_COLOR_TYPE_RGBCCT
+#define LED_COLOR_TYPE LED_COLOR_TYPE_RGB
 
 // CCT Settings (used when LED_COLOR_TYPE is LED_COLOR_TYPE_RGBCCT)
 #define CCT_MIN_KELVIN 3000

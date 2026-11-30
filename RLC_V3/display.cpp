@@ -14,12 +14,12 @@
 
 uint8_t offset = 5;
 uint8_t offset_y = 26;
-uint8_t last_menu_index = BITMAP_MAIN_MENU_LEN;
 #if NUM_PIXEL > 1
-uint8_t MENU_ORDER[] = {LEFT_END_MENU, HSV_MENU, RGB_MENU, CCT_MENU, DMX_MENU, ARTNET_REC_MENU, GRAD_MENU, SETTINGS_MENU, RIGHT_END_MENU};
+uint8_t MENU_ORDER[] = {LEFT_END_MENU, HSV_MENU, RGB_MENU, CCT_MENU, DMX_MENU, ARTNET_REC_MENU, ESPNOW_MENU, GRAD_MENU, SETTINGS_MENU, RIGHT_END_MENU};
 #else
-uint8_t MENU_ORDER[] = {LEFT_END_MENU, HSV_MENU, RGB_MENU, CCT_MENU, DMX_MENU, ARTNET_REC_MENU, SETTINGS_MENU, RIGHT_END_MENU};
+uint8_t MENU_ORDER[] = {LEFT_END_MENU, HSV_MENU, RGB_MENU, CCT_MENU, DMX_MENU, ARTNET_REC_MENU, ESPNOW_MENU, SETTINGS_MENU, RIGHT_END_MENU};
 #endif
+uint8_t last_menu_index = sizeof(MENU_ORDER) / sizeof(MENU_ORDER[0]);
 uint8_t current_frame = 0;
 int x_scroll = 0;
 int min_x = 0;
@@ -524,6 +524,86 @@ void display_connecting_artnet(Adafruit_SSD1306& dp, rlc_artnet artnet_var) {
   dp.getTextBounds(buf, x, y, &x1, &y1, &w, &h);  // calc width of new string
   dp.setCursor((x - w / 2) + (128 / 2), 28);
   dp.print(buf);
+
+  dp.display();
+}
+
+void display_espnow_rec(Adafruit_SSD1306& dp, rlc_espnow& espnow_var) {
+  uint16_t start_u = espnow_var.get_start_universe();
+  uint16_t end_u = espnow_var.get_end_universe();
+  uint16_t start_c = espnow_var.get_start_channel();
+  uint16_t end_c = espnow_var.get_end_channel();
+  uint8_t rf_ch = espnow_var.get_rf_channel();
+  uint8_t sel = espnow_var.get_current_sel();
+  uint8_t dots = espnow_var.get_number_dots();
+
+  dp.clearDisplay();
+  dp.setTextColor(WHITE);
+  dp.setFont(&FreeMonoBold9pt7b);
+  dp.stopscroll();
+
+  switch (dots) {
+    case 1:
+      dp.drawBitmap(X_Y_MATRIX_ICONS[WIFI_SYMBOL_1][x],
+                    X_Y_MATRIX_ICONS[WIFI_SYMBOL_1][y],
+                    BITMAP_ICONS_ARRAY[WIFI_SYMBOL_1],
+                    W_H_MATRIX_ICONS[WIFI_SYMBOL_1][WIDTH],
+                    W_H_MATRIX_ICONS[WIFI_SYMBOL_1][HEIGHT],
+                    1);
+      break;
+    case 2:
+      dp.drawBitmap(X_Y_MATRIX_ICONS[WIFI_SYMBOL_2][x],
+                    X_Y_MATRIX_ICONS[WIFI_SYMBOL_2][y],
+                    BITMAP_ICONS_ARRAY[WIFI_SYMBOL_2],
+                    W_H_MATRIX_ICONS[WIFI_SYMBOL_2][WIDTH],
+                    W_H_MATRIX_ICONS[WIFI_SYMBOL_2][HEIGHT],
+                    1);
+      break;
+    case 3:
+    default:
+      dp.drawBitmap(X_Y_MATRIX_ICONS[WIFI_SYMBOL_3][x],
+                    X_Y_MATRIX_ICONS[WIFI_SYMBOL_3][y],
+                    BITMAP_ICONS_ARRAY[WIFI_SYMBOL_3],
+                    W_H_MATRIX_ICONS[WIFI_SYMBOL_3][WIDTH],
+                    W_H_MATRIX_ICONS[WIFI_SYMBOL_3][HEIGHT],
+                    1);
+      break;
+  }
+
+  dp.drawBitmap(X_Y_MATRIX_SUB_MENU[NMBR_ESPNOW_PAGE][x],
+                X_Y_MATRIX_SUB_MENU[NMBR_ESPNOW_PAGE][y],
+                BITMAP_SUB_MENU_ARRAY[NMBR_ESPNOW_PAGE],
+                W_H_MATRIX_SUB_MENU[NMBR_ESPNOW_PAGE][WIDTH],
+                W_H_MATRIX_SUB_MENU[NMBR_ESPNOW_PAGE][HEIGHT],
+                1);
+
+  switch (sel) {
+    case ESPNOW_SEL_UNIVERSE: {
+      dp.setCursor(2, 28);
+      dp.print("U:");
+      dp.setCursor(23, 28);
+      String buf_uni = String(start_u) + String("-") + String(end_u);
+      dp.print(buf_uni);
+      break;
+    }
+
+    case ESPNOW_SEL_CHANNEL: {
+      dp.setCursor(2, 28);
+      dp.print("C:");
+      dp.setCursor(23, 28);
+      String buf_chan = String(start_c) + String("-") + String(end_c);
+      dp.print(buf_chan);
+      break;
+    }
+
+    case ESPNOW_SEL_RF_CHANNEL: {
+      dp.setCursor(2, 28);
+      dp.print("RF:");
+      dp.setCursor(35, 28);
+      dp.print(rf_ch);
+      break;
+    }
+  }
 
   dp.display();
 }

@@ -6,6 +6,7 @@
 #include "continuous_tasks.h"
 
 #include "common.h"
+#include "display_manager.h"
 #include "dmx.h"
 #include "event_manager.h"
 #include "leds.h"
@@ -18,6 +19,7 @@
 extern rgb_dmx dmx_val;
 extern menu_structure main_sw;
 extern rlc_artnet artnet_var;
+extern rlc_espnow espnow_var;
 extern segments seg;
 extern bool artnet_data;
 
@@ -72,6 +74,31 @@ void handle_continuous_tasks() {
             fan.evaluate_sum(last_rgb_sum);
 #endif
             artnet_data = false;
+          }
+          break;
+
+        default:
+          break;
+      }
+      break;
+
+    case ESPNOW_PAGE:
+      if (espnow_var.consume_frame()) {
+        uint16_t last_rgb_sum = output_espnow(espnow_var, seg.get_dimmer_mode(), seg.get_white_mode());
+#ifdef FAN_USAGE
+        fan.evaluate_sum(last_rgb_sum);
+#endif
+      }
+      switch (espnow_var.get_current_fsm()) {
+        case ESPNOW_WAITING:
+          if (espnow_var.is_receiving()) {
+            event_manager.post(EVT_ESPNOW_RX_ACTIVE);
+          }
+          break;
+
+        case ESPNOW_RECEIVING:
+          if (!espnow_var.is_receiving()) {
+            event_manager.post(EVT_ESPNOW_RX_LOST);
           }
           break;
 
