@@ -29,6 +29,7 @@ extern menu_structure main_sw;
 extern segments seg;
 extern rlc_artnet artnet_var;
 extern rlc_espnow espnow_var;
+extern rlc_ota ota_var;
 extern settings_menu option_menu;
 extern C_GRAD grad_val;
 
@@ -46,6 +47,9 @@ void process_event(const event_t* event) {
     // ===================== INPUT EVENTS =====================
     case EVT_BUTTON_CLICK:
       DEBUG_PRINTLN("PRESS");
+      if (ota_var.is_active()) {
+        break;
+      }
       TimerManager.restart(TIMER_DISPLAY_STANDBY);
 
       switch (current_deepness) {
@@ -80,9 +84,28 @@ void process_event(const event_t* event) {
             case SETTINGS_PAGE:
               if (option_menu.get_deepness() == VALUE_SELECTION && option_menu.get_item() == RESET_OPTION && option_menu.get_reset_confirm() == 1) {
                 factory_reset();
+              } else if (option_menu.get_deepness() == VALUE_SELECTION && option_menu.get_item() == OTA_OPTION && option_menu.get_ota_confirm() == 1) {
+                option_menu.clear_ota_confirm();
+                option_menu.deeper();
+                dmx_val.disable();
+                if (artnet_var.get_current_fsm() == CONNECTING || artnet_var.get_current_fsm() == ARTNET_CONNECTED) {
+                  artnet_var.stop_artnet();
+                  artnet_var.set_current_fsm(MENU);
+                }
+                if (espnow_var.is_active()) {
+                  espnow_var.stop_espnow();
+                }
+                TimerManager.stop(TIMER_DISPLAY_STANDBY);
+                TimerManager.stop(TIMER_SCROLL_TEXT);
+                TimerManager.stop(TIMER_CONNECTING_DOTS);
+                TimerManager.stop(TIMER_RAINBOW_ANIM);
+                rgb_out(rgb_val.get_rgb(), 0);
+                ota_var.begin(false);
               } else {
                 if (option_menu.get_item() == RESET_OPTION) {
                   option_menu.clear_reset_confirm();
+                } else if (option_menu.get_item() == OTA_OPTION) {
+                  option_menu.clear_ota_confirm();
                 }
                 option_menu.deeper();
               }
@@ -95,6 +118,14 @@ void process_event(const event_t* event) {
 
     case EVT_BUTTON_LONG_PRESS:
       DEBUG_PRINTLN("LONG PRESS");
+      if (ota_var.is_active()) {
+        if (!ota_var.is_busy()) {
+          ota_var.stop();
+          TimerManager.restart(TIMER_DISPLAY_STANDBY);
+          display_show_submenu();
+        }
+        break;
+      }
       TimerManager.restart(TIMER_DISPLAY_STANDBY);
 
       main_sw.deeper();
@@ -181,6 +212,9 @@ void process_event(const event_t* event) {
 
     case EVT_BUTTON_DOUBLE_PRESS:
       DEBUG_PRINTLN("DOUBLE PRESS");
+      if (ota_var.is_active()) {
+        break;
+      }
       TimerManager.restart(TIMER_DISPLAY_STANDBY);
 
       if (current_deepness == SUB_MENU) {
@@ -190,6 +224,9 @@ void process_event(const event_t* event) {
 
     case EVT_ENCODER_CHANGED:
       DEBUG_PRINTLN("ENCODER CHANGE");
+      if (ota_var.is_active()) {
+        break;
+      }
       TimerManager.restart(TIMER_DISPLAY_STANDBY);
       delta_value = (int16_t)event->param;
 
@@ -360,6 +397,8 @@ void process_event(const event_t* event) {
                     }
                   } else if (option_menu.get_item() == RESET_OPTION) {
                     option_menu.add_reset_confirm(delta_value);
+                  } else if (option_menu.get_item() == OTA_OPTION) {
+                    option_menu.add_ota_confirm(delta_value);
                   }
                   break;
               }
@@ -375,6 +414,9 @@ void process_event(const event_t* event) {
 
     // ===================== TIMER EVENTS =====================
     case EVT_DISPLAY_STANDBY:
+      if (ota_var.is_active()) {
+        break;
+      }
       DEBUG_PRINTLN("STANDBY");
       TimerManager.stop(TIMER_DISPLAY_STANDBY);
       display_enter_standby();

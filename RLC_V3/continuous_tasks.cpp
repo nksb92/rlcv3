@@ -20,6 +20,7 @@ extern rgb_dmx dmx_val;
 extern menu_structure main_sw;
 extern rlc_artnet artnet_var;
 extern rlc_espnow espnow_var;
+extern rlc_ota ota_var;
 extern segments seg;
 extern bool artnet_data;
 
@@ -28,6 +29,11 @@ extern fan_control fan;
 #endif
 
 void handle_continuous_tasks() {
+  if (ota_var.is_active()) {
+    ota_var.handle();
+    return;
+  }
+
   uint8_t current_deepness = main_sw.get_deepness();
   uint8_t main_state = main_sw.get_current();
 

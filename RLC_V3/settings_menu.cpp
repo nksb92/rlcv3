@@ -59,3 +59,17 @@ void settings_menu::add_reset_confirm(int value) {
 void settings_menu::clear_reset_confirm() {
   reset_confirm = 0;
 }
+
+uint8_t settings_menu::get_ota_confirm() {
+  return ota_confirm;
+}
+
+void settings_menu::add_ota_confirm(int value) {
+  if (value != 0) {
+    ota_confirm = (ota_confirm == 0) ? 1 : 0;
+  }
+}
+
+void settings_menu::clear_ota_confirm() {
+  ota_confirm = 0;
+}

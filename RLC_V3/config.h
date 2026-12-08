@@ -8,7 +8,12 @@
 
 // first digit:  increment if breaking change occures
 // last digit:   increment before each pull request for new feature or bug fix to main branch
-#define RLCV3_FIRMWARE_VERSION "2.1"
+#define RLCV3_FIRMWARE_VERSION "2.2"
+
+// OTA Web Update Settings (WPA2 password requires >= 8 chars, or nullptr for open AP)
+#define OTA_AP_PREFIX "RLCV3-OTA-"
+#define OTA_AP_PASSWORD "12345678"
+#define OTA_FAILSAFE_HOLD_MS 2000
 
 // Comment out this line to disable all debug output
 // #define DEBUGGING_ENABLED
@@ -28,9 +33,9 @@
 //
 //                   ONLY UNCOMMENT ONE OF THE OPTIONS
 //
-#define RGB_IC_TUBE  // Sets the mode for hardware to RGB_IC: usage with led strip like WS2815, WS2812B
+// #define RGB_IC_TUBE  // Sets the mode for hardware to RGB_IC: usage with led strip like WS2815, WS2812B
 // #define RGB_TUBE // Sets the mode for hardware to RGB: usage with rgb led strip driven with mosfets
-// #define PANEL // Sets the mode for hardware to PANEL: usage with slave deveices controlled via i2c and cooling fan
+#define PANEL // Sets the mode for hardware to PANEL: usage with slave deveices controlled via i2c and cooling fan
 // #define SPOT // Sets the mode for hardware to SPOT: usage with a single cob rgb led and cooling fan
 // ----------------------------------------------------------------------------------------------------------------------------------------
 
@@ -69,6 +74,7 @@
 
 // ----------------------------------------------------------------------------------------------------------------------------------------
 #ifdef RGB_IC_TUBE
+#define RLCV3_HW_PROFILE "RGB_IC_TUBE"
 #define NO_FAN
 #define LED_OUT_RGBIC
 #define NUM_PIXEL 24
@@ -102,6 +108,7 @@
 
 // ----------------------------------------------------------------------------------------------------------------------------------------
 #ifdef RGB_TUBE
+#define RLCV3_HW_PROFILE "RGB_TUBE"
 #define NO_FAN
 #define LED_OUT_MOSFET
 #define RED_PIN D10
@@ -127,6 +134,7 @@
 
 // ----------------------------------------------------------------------------------------------------------------------------------------
 #ifdef PANEL
+#define RLCV3_HW_PROFILE "PANEL"
 #define LED_OUT_I2C
 
 #define FAN_USAGE
@@ -155,6 +163,7 @@
 
 // ----------------------------------------------------------------------------------------------------------------------------------------
 #ifdef SPOT
+#define RLCV3_HW_PROFILE "SPOT"
 #define LED_OUT_MOSFET
 #define RED_PIN D10
 #define GREEN_PIN D8

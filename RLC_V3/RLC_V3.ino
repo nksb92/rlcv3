@@ -32,6 +32,7 @@
 #include "nvm.h"
 #include "rlc_artnet.h"
 #include "rlc_espnow.h"
+#include "rlc_ota.h"
 #include "rotary_encoder_events.h"
 #include "segments.h"
 #include "soft_timer.h"
@@ -55,6 +56,7 @@ c_cct cct_val;
 C_GRAD grad_val(0, 100, 100, 160, 100, 100);
 rlc_artnet artnet_var;
 rlc_espnow espnow_var;
+rlc_ota ota_var;
 menu_structure main_sw;
 segments seg;
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
@@ -67,6 +69,10 @@ fan_control fan;
 #endif
 
 void startup_wrapper();
+
+void on_ota_display_update(const rlc_ota& ota) {
+  display_ota_status(display, ota);
+}
 
 /**
  * @brief Executes the startup animation and fade-in logic for LEDs and display.
@@ -178,6 +184,24 @@ void setup() {
   DEBUG_PRINTLN("FAN INIT DONE");
 #endif
 
+  // Early-boot failsafe recovery: hold encoder button on power-on to enter Web OTA
+  pinMode(SW_PIN, INPUT_PULLUP);
+  if (digitalRead(SW_PIN) == LOW) {
+    uint32_t hold_start = millis();
+    while (digitalRead(SW_PIN) == LOW && (millis() - hold_start) < OTA_FAILSAFE_HOLD_MS) {
+      delay(10);
+    }
+    if (digitalRead(SW_PIN) == LOW) {
+      init_display(display);
+      ota_var.set_display_callback(on_ota_display_update);
+      ota_var.begin(true);
+      while (true) {
+        ota_var.handle();
+        delay(2);
+      }
+    }
+  }
+
   // sanity delay
   delay(500);
 
@@ -198,6 +222,7 @@ void setup() {
   DEBUG_PRINTLN("EEPROM INIT DONE");
 
   init_display(display);
+  ota_var.set_display_callback(on_ota_display_update);
   DEBUG_PRINTLN("DISPLAY INIT DONE");
 
   init_led();
