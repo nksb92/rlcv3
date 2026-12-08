@@ -109,6 +109,118 @@ static void usb_ncm_free_rx_buffer(void* h, void* buffer) {
   free(buffer);
 }
 
+static uint8_t s_tx_scratch[CFG_TUD_NET_MTU];
+
+// ESP-IDF's precompiled dhcpserver.c unconditionally appends DHCP Option 6 (DNS
+// Server = server IP) in its fallback branch even when OFFER_DNS is disabled
+// (IDFGH-18413). Advertising a non-routing DNS server on a USB Ethernet adapter
+// causes Windows to stall DNS lookups against 192.168.7.1. Strip Option 3
+// (Router) and Option 6 (DNS Server) from outgoing DHCP replies and recompute
+// the IPv4 UDP checksum.
+static bool sanitize_dhcp_reply(const uint8_t* src, size_t len, uint8_t* dst) {
+  // Minimum Ethernet (14) + IPv4 (20) + UDP (8) + BOOTP/DHCP magic (240)
+  if (len < 282 || len > CFG_TUD_NET_MTU) {
+    return false;
+  }
+  // EtherType == IPv4 (0x0800)
+  if (src[12] != 0x08 || src[13] != 0x00) {
+    return false;
+  }
+  const uint8_t* ip = src + 14;
+  if ((ip[0] >> 4) != 4 || ip[9] != 17) {
+    return false;
+  }
+  const size_t ihl = (size_t)(ip[0] & 0x0F) * 4u;
+  const size_t ip_total_len = ((size_t)ip[2] << 8) | ip[3];
+  if (ihl < 20 || (14u + ip_total_len) > len || ip_total_len < (ihl + 8u + 240u)) {
+    return false;
+  }
+  const uint8_t* udp = ip + ihl;
+  const uint16_t src_port = ((uint16_t)udp[0] << 8) | udp[1];
+  const uint16_t dst_port = ((uint16_t)udp[2] << 8) | udp[3];
+  const size_t udp_len = ((size_t)udp[4] << 8) | udp[5];
+  if (src_port != 67 || dst_port != 68 || udp_len < (8u + 240u) || (ihl + udp_len) > ip_total_len) {
+    return false;
+  }
+  const uint8_t* dhcp = udp + 8;
+  // BOOTREPLY (2) + RFC 2132 magic cookie 99.130.83.99
+  if (dhcp[0] != 2 || dhcp[236] != 0x63 || dhcp[237] != 0x82 || dhcp[238] != 0x53 || dhcp[239] != 0x63) {
+    return false;
+  }
+
+  memcpy(dst, src, len);
+  uint8_t* d_ip = dst + 14;
+  uint8_t* d_udp = d_ip + ihl;
+  uint8_t* opts = d_udp + 8 + 240;
+  const size_t opts_len = udp_len - 8u - 240u;
+
+  size_t rd = 0;
+  size_t wr = 0;
+  bool stripped = false;
+  while (rd < opts_len) {
+    uint8_t code = opts[rd];
+    if (code == 0xFF) {  // END
+      opts[wr++] = 0xFF;
+      break;
+    }
+    if (code == 0x00) {  // PAD
+      opts[wr++] = 0x00;
+      rd++;
+      continue;
+    }
+    if ((rd + 1u) >= opts_len) {
+      break;
+    }
+    uint8_t olen = opts[rd + 1u];
+    if ((rd + 2u + olen) > opts_len) {
+      break;
+    }
+    if (code == 3 || code == 6) {  // Option 3: Router, Option 6: DNS Server
+      stripped = true;
+      rd += 2u + olen;
+    } else {
+      if (wr != rd) {
+        memmove(opts + wr, opts + rd, 2u + olen);
+      }
+      wr += 2u + olen;
+      rd += 2u + olen;
+    }
+  }
+
+  if (!stripped) {
+    return false;
+  }
+  if (wr < opts_len) {
+    memset(opts + wr, 0, opts_len - wr);
+  }
+
+  // Recompute IPv4 UDP checksum (IPv4 header length & checksum are unchanged)
+  d_udp[6] = 0;
+  d_udp[7] = 0;
+  uint32_t sum = 0;
+  for (size_t i = 12; i < 20; i += 2) {
+    sum += ((uint32_t)d_ip[i] << 8) | d_ip[i + 1];
+  }
+  sum += 17u;  // IPPROTO_UDP
+  sum += (uint32_t)udp_len;
+  for (size_t i = 0; (i + 1u) < udp_len; i += 2) {
+    sum += ((uint32_t)d_udp[i] << 8) | d_udp[i + 1];
+  }
+  if (udp_len & 1u) {
+    sum += (uint32_t)d_udp[udp_len - 1u] << 8;
+  }
+  while (sum >> 16) {
+    sum = (sum & 0xFFFFu) + (sum >> 16);
+  }
+  uint16_t csum = (uint16_t)(~sum & 0xFFFFu);
+  if (csum == 0) {
+    csum = 0xFFFFu;
+  }
+  d_udp[6] = (uint8_t)(csum >> 8);
+  d_udp[7] = (uint8_t)(csum & 0xFF);
+  return true;
+}
+
 static esp_err_t usb_ncm_transmit(void* h, void* buffer, size_t len) {
   (void)h;
   if (!tud_mounted() || buffer == nullptr || len == 0 || len > CFG_TUD_NET_MTU) {
@@ -117,6 +229,11 @@ static esp_err_t usb_ncm_transmit(void* h, void* buffer, size_t len) {
 
   if (s_tx_mutex && xSemaphoreTake(s_tx_mutex, pdMS_TO_TICKS(10)) != pdTRUE) {
     return ESP_ERR_TIMEOUT;
+  }
+
+  void* tx_buf = buffer;
+  if (sanitize_dhcp_reply(reinterpret_cast<const uint8_t*>(buffer), len, s_tx_scratch)) {
+    tx_buf = s_tx_scratch;
   }
 
   // Wait briefly for TinyUSB TX buffer readiness
@@ -129,7 +246,7 @@ static esp_err_t usb_ncm_transmit(void* h, void* buffer, size_t len) {
     vTaskDelay(1);
   }
 
-  tud_network_xmit(buffer, (uint16_t)len);
+  tud_network_xmit(tx_buf, (uint16_t)len);
 
   if (s_tx_mutex) {
     xSemaphoreGive(s_tx_mutex);
@@ -196,9 +313,10 @@ bool USBNcmNetif::begin(IPAddress local_ip, IPAddress subnet) {
   }
 
   // Configure static IPv4 + DHCP server on the USB-NCM Ethernet netif
+  // Leave gw = 0.0.0.0 so neither lwIP nor DHCP advertises this USB link as a gateway.
   esp_netif_ip_info_t ip_info = {};
   ip_info.ip.addr = (uint32_t)local_ip;
-  ip_info.gw.addr = (uint32_t)local_ip;
+  ip_info.gw.addr = 0;
   ip_info.netmask.addr = (uint32_t)subnet;
 
   esp_netif_inherent_config_t base_cfg = ESP_NETIF_INHERENT_DEFAULT_ETH();
