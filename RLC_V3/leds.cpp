@@ -356,7 +356,7 @@ static uint16_t output_universe_buffers(uint16_t sections,
   return sum;
 }
 
-uint16_t output_artnet(rlc_artnet artnet_var, uint8_t dimmer_mode, uint8_t white_mode) {
+uint16_t output_artnet(rlc_artnet& artnet_var, uint8_t dimmer_mode, uint8_t white_mode) {
   return output_universe_buffers(
       artnet_var.get_section_number(),
       artnet_var.get_start_channel(),

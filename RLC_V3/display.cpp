@@ -401,7 +401,7 @@ void display_menu(Adafruit_SSD1306& dp, uint8_t index) {
   dp.display();
 }
 
-void display_artnet_rec(Adafruit_SSD1306& dp, rlc_artnet artnet_var, uint8_t menu_index) {
+void display_artnet_rec(Adafruit_SSD1306& dp, rlc_artnet& artnet_var, uint8_t menu_index) {
   uint16_t start_channel = artnet_var.get_start_channel();
   uint16_t end_channel = artnet_var.get_end_channel();
   uint16_t start_universe = artnet_var.get_start_universe();
@@ -502,7 +502,7 @@ void scroll() {
   }
 }
 
-void display_connecting_artnet(Adafruit_SSD1306& dp, rlc_artnet artnet_var) {
+void display_connecting_artnet(Adafruit_SSD1306& dp, rlc_artnet& artnet_var) {
   uint8_t dots = artnet_var.get_number_dots();
   int16_t x1, y1;
   uint16_t w, h;

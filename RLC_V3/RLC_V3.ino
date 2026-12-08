@@ -147,13 +147,17 @@ void startup_wrapper() {
  * @param[in] data Pointer to the DMX channel data buffer.
  */
 void on_artnet_frame(uint16_t universe, uint16_t length, uint8_t sequence, uint8_t* data) {
+  (void)length;
+  (void)sequence;
   uint16_t current_universe = artnet_var.get_start_universe();
+  uint16_t end_universe = artnet_var.get_end_universe();
   if (universe == current_universe) {
     artnet_var.set_current_universe(data);
-  } else if (universe == (current_universe + 1)) {
+    artnet_data = true;
+  } else if (end_universe != current_universe && universe == end_universe) {
     artnet_var.set_next_universe(data);
+    artnet_data = true;
   }
-  artnet_data = true;
 }
 
 /**
