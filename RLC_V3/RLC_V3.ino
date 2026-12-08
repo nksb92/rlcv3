@@ -32,6 +32,7 @@
 #include "nvm.h"
 #include "rlc_artnet.h"
 #include "rlc_espnow.h"
+#include "rlc_ota.h"
 #include "rotary_encoder_events.h"
 #include "segments.h"
 #include "soft_timer.h"
@@ -55,6 +56,7 @@ c_cct cct_val;
 C_GRAD grad_val(0, 100, 100, 160, 100, 100);
 rlc_artnet artnet_var;
 rlc_espnow espnow_var;
+rlc_ota ota_var;
 menu_structure main_sw;
 segments seg;
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
@@ -67,6 +69,10 @@ fan_control fan;
 #endif
 
 void startup_wrapper();
+
+void on_ota_display_update(const rlc_ota& ota) {
+  display_ota_status(display, ota);
+}
 
 /**
  * @brief Executes the startup animation and fade-in logic for LEDs and display.
@@ -98,6 +104,7 @@ void startup_wrapper() {
         int br = map(i, 0, steps, 0, cct_val.get_brightness());
         temp_cct.set_brightness(br);
         cct_out(temp_cct);
+#if NUM_PIXEL > 1
       } else if (GRAD_PAGE == main_state) {
         C_GRAD temp_grad = grad_val;
         int s_v = map(i, 0, steps, 0, grad_val.get_start_val());
@@ -105,6 +112,7 @@ void startup_wrapper() {
         temp_grad.set_start_val(s_v);
         temp_grad.set_end_val(e_v);
         grad_out(temp_grad);
+#endif
       } else if (SETTINGS_PAGE == main_state) {
         if (i == steps) {
           if (option_menu.get_item() == SEGMENTS) {
@@ -145,13 +153,17 @@ void startup_wrapper() {
  * @param[in] data Pointer to the DMX channel data buffer.
  */
 void on_artnet_frame(uint16_t universe, uint16_t length, uint8_t sequence, uint8_t* data) {
+  (void)length;
+  (void)sequence;
   uint16_t current_universe = artnet_var.get_start_universe();
+  uint16_t end_universe = artnet_var.get_end_universe();
   if (universe == current_universe) {
     artnet_var.set_current_universe(data);
-  } else if (universe == (current_universe + 1)) {
+    artnet_data = true;
+  } else if (end_universe != current_universe && universe == end_universe) {
     artnet_var.set_next_universe(data);
+    artnet_data = true;
   }
-  artnet_data = true;
 }
 
 /**
@@ -171,6 +183,24 @@ void setup() {
   fan.init_fan();
   DEBUG_PRINTLN("FAN INIT DONE");
 #endif
+
+  // Early-boot failsafe recovery: hold encoder button on power-on to enter Web OTA
+  pinMode(SW_PIN, INPUT_PULLUP);
+  if (digitalRead(SW_PIN) == LOW) {
+    uint32_t hold_start = millis();
+    while (digitalRead(SW_PIN) == LOW && (millis() - hold_start) < OTA_FAILSAFE_HOLD_MS) {
+      delay(10);
+    }
+    if (digitalRead(SW_PIN) == LOW) {
+      init_display(display);
+      ota_var.set_display_callback(on_ota_display_update);
+      ota_var.begin(true);
+      while (true) {
+        ota_var.handle();
+        delay(2);
+      }
+    }
+  }
 
   // sanity delay
   delay(500);
@@ -192,6 +222,7 @@ void setup() {
   DEBUG_PRINTLN("EEPROM INIT DONE");
 
   init_display(display);
+  ota_var.set_display_callback(on_ota_display_update);
   DEBUG_PRINTLN("DISPLAY INIT DONE");
 
   init_led();
@@ -201,6 +232,7 @@ void setup() {
   DEBUG_PRINTLN("ENCODER INIT DONE");
 
   dmx_val.install_dmx();
+  dmx_val.disable();
   DEBUG_PRINTLN("DMX INIT DONE");
 
   seg.init_segments();
@@ -234,6 +266,11 @@ void setup() {
     rtc_consecutive_reboots = 0;
   }
 
+  if (main_sw.get_deepness() == SUB_MENU && main_sw.get_current() == DMX_PAGE) {
+    dmx_val.enable();
+    dmx_val.reset();
+  }
+
   startup_wrapper();
 
   // wake up display and Start display standby timer
@@ -249,6 +286,10 @@ void setup() {
       fan.calc_rgb_speed(rgb_val.get_rgb());
     } else if (main_sw.get_current() == CCT_PAGE) {
       fan.calc_cct_speed(cct_val);
+#if NUM_PIXEL > 1
+    } else if (main_sw.get_current() == GRAD_PAGE) {
+      fan.calc_grad_speed(grad_val);
+#endif
     }
   }
 #endif

@@ -8,7 +8,12 @@
 
 // first digit:  increment if breaking change occures
 // last digit:   increment before each pull request for new feature or bug fix to main branch
-#define RLCV3_FIRMWARE_VERSION "2.1"
+#define RLCV3_FIRMWARE_VERSION "2.2"
+
+// OTA Web Update Settings (WPA2 password requires >= 8 chars, or nullptr for open AP)
+#define OTA_AP_PREFIX "RLCV3-OTA-"
+#define OTA_AP_PASSWORD "12345678"
+#define OTA_FAILSAFE_HOLD_MS 2000
 
 // Comment out this line to disable all debug output
 // #define DEBUGGING_ENABLED
@@ -69,6 +74,7 @@
 
 // ----------------------------------------------------------------------------------------------------------------------------------------
 #ifdef RGB_IC_TUBE
+#define RLCV3_HW_PROFILE "RGB_IC_TUBE"
 #define NO_FAN
 #define LED_OUT_RGBIC
 #define NUM_PIXEL 24
@@ -102,6 +108,7 @@
 
 // ----------------------------------------------------------------------------------------------------------------------------------------
 #ifdef RGB_TUBE
+#define RLCV3_HW_PROFILE "RGB_TUBE"
 #define NO_FAN
 #define LED_OUT_MOSFET
 #define RED_PIN D10
@@ -127,6 +134,7 @@
 
 // ----------------------------------------------------------------------------------------------------------------------------------------
 #ifdef PANEL
+#define RLCV3_HW_PROFILE "PANEL"
 #define LED_OUT_I2C
 
 #define FAN_USAGE
@@ -155,6 +163,7 @@
 
 // ----------------------------------------------------------------------------------------------------------------------------------------
 #ifdef SPOT
+#define RLCV3_HW_PROFILE "SPOT"
 #define LED_OUT_MOSFET
 #define RED_PIN D10
 #define GREEN_PIN D8
@@ -194,7 +203,7 @@
 #endif
 
 // check correct number of pixel
-#if defined(NUM_PIXEL) == 0 || defined(NUM_PIXEL) > 170
+#if !defined(NUM_PIXEL) || NUM_PIXEL < 1 || NUM_PIXEL > 170
 #error "Pixel number is below 1 or above 170. Adjust NUM_PIXEL parameter."
 #endif
 

@@ -16,7 +16,7 @@ C_GRAD::C_GRAD(uint8_t _sh, uint8_t _ss, uint8_t _sv, uint8_t _eh, uint8_t _es, 
   end_hue = _eh;
   end_sat = _es;
   end_val = _ev;
-  dimmer = MAX_VALUE_SAT_VAL;
+  dimmer = 100;
   current_menu_item = GRAD_START_HUE;
   current_deepness = GRAD_ITEM_SELECTION;
 }

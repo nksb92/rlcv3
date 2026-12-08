@@ -17,6 +17,7 @@ enum {
   WHITE_OPTION,      /**< White LED channel layout option. */
   VALUE_MODE_OPTION, /**< Numeric representation mode option. */
   RESET_OPTION,      /**< Factory reset option. */
+  OTA_OPTION,        /**< WiFi AP web OTA firmware update option. */
   FIRMWARE,          /**< View firmware version item. */
   LAST_SETTING       /**< Sentinel for boundaries. */
 };
@@ -38,6 +39,7 @@ class settings_menu {
   uint8_t current_menu_item = SEGMENTS;       /**< Currently selected setting parameter. */
   uint8_t current_deepness = ITEM_SELECTION;   /**< Selection depth (highlighting vs editing). */
   uint8_t reset_confirm = 0;                  /**< Factory reset safety confirmation state (0 = NO, 1 = YES). */
+  uint8_t ota_confirm = 0;                    /**< OTA start safety confirmation state (0 = NO, 1 = YES). */
 
  public:
   /**
@@ -89,6 +91,23 @@ class settings_menu {
    * @brief Resets the factory reset confirmation state back to NO.
    */
   void clear_reset_confirm();
+
+  /**
+   * @brief Gets the OTA update confirmation state.
+   * @return Confirmation state (0 = NO, 1 = YES).
+   */
+  uint8_t get_ota_confirm();
+
+  /**
+   * @brief Toggles the OTA update confirmation state.
+   * @param[in] value Relative change index.
+   */
+  void add_ota_confirm(int value);
+
+  /**
+   * @brief Resets the OTA update confirmation state back to NO.
+   */
+  void clear_ota_confirm();
 };
 
 #endif  // SETTINGS_MENU_H

@@ -132,7 +132,7 @@ void cct_display_update(Adafruit_SSD1306& dp, c_cct cct_val) {
   dp.display();
 }
 
-void dmx_display_update(Adafruit_SSD1306& dp, rgb_dmx dmx_val) {
+void dmx_display_update(Adafruit_SSD1306& dp, rgb_dmx& dmx_val) {
   uint16_t start = dmx_val.get_start();
   uint16_t used = dmx_val.get_used_nbr();
   int16_t x1, y1;
@@ -157,7 +157,7 @@ void dmx_display_update(Adafruit_SSD1306& dp, rgb_dmx dmx_val) {
   dp.display();
 }
 
-void settings_display_update(Adafruit_SSD1306& dp, segments seg, uint8_t setting_index, uint8_t current_deepness, uint8_t reset_confirm) {
+void settings_display_update(Adafruit_SSD1306& dp, segments seg, uint8_t setting_index, uint8_t current_deepness, uint8_t reset_confirm, uint8_t ota_confirm) {
   uint16_t number_seg = seg.get_num_seg();
   dp.clearDisplay();
   dp.setTextColor(WHITE);
@@ -228,7 +228,7 @@ void settings_display_update(Adafruit_SSD1306& dp, segments seg, uint8_t setting
                     1);
       dp.setFont(&FreeSans7pt7b);
       dp.setCursor(82, 15);
-      if (seg.get_value_mode() == VALUE_PERCENTAGE) dp.print("PCRT");
+      if (seg.get_value_mode() == VALUE_PERCENTAGE) dp.print("PRCT");
       else dp.print("8-Bit");
       dp.setFont(&FreeMonoBold9pt7b);
       break;
@@ -243,6 +243,16 @@ void settings_display_update(Adafruit_SSD1306& dp, segments seg, uint8_t setting
       if (current_deepness == VALUE_SELECTION) {
         dp.setCursor(82, 15);
         if (reset_confirm == 1) dp.print("YES");
+        else dp.print("NO");
+      }
+      break;
+
+    case OTA_OPTION:
+      dp.setCursor(5, 15);
+      dp.print("OTA");
+      if (current_deepness == VALUE_SELECTION) {
+        dp.setCursor(82, 15);
+        if (ota_confirm == 1) dp.print("YES");
         else dp.print("NO");
       }
       break;
@@ -265,6 +275,67 @@ void settings_display_update(Adafruit_SSD1306& dp, segments seg, uint8_t setting
 
   // dp.setCursor(62, 28);
   // dp.print(number_seg);
+  dp.display();
+}
+
+void display_ota_status(Adafruit_SSD1306& dp, const rlc_ota& ota) {
+  dp.clearDisplay();
+  dp.stopscroll();
+  dp.setTextColor(WHITE);
+  dp.setFont(nullptr);
+  dp.setTextSize(1);
+
+  switch (ota.get_state()) {
+    case OTA_ACTIVE:
+      dp.setCursor(0, 0);
+      dp.print(ota.is_failsafe() ? "OTA FAILSAFE" : "OTA UPDATE");
+      dp.setCursor(0, 11);
+      dp.print(ota.get_ssid());
+      dp.setCursor(0, 22);
+      dp.print("http://");
+      dp.print(ota.get_ip());
+      break;
+
+    case OTA_UPLOADING: {
+      dp.setCursor(0, 2);
+      if (ota.get_upload_total() > 0) {
+        dp.print("UPDATING ");
+        dp.print(ota.get_progress());
+        dp.print("%");
+      } else {
+        dp.print("UPDATING ");
+        dp.print((unsigned long)(ota.get_bytes_written() / 1024));
+        dp.print("KB");
+      }
+      dp.drawRect(4, 16, 120, 12, WHITE);
+      uint16_t fill_w = (uint16_t)((116UL * ota.get_progress()) / 100UL);
+      if (fill_w > 0) {
+        dp.fillRect(6, 18, fill_w, 8, WHITE);
+      }
+      break;
+    }
+
+    case OTA_SUCCESS:
+      dp.setCursor(0, 4);
+      dp.print("OTA COMPLETE");
+      dp.setCursor(0, 18);
+      dp.print("Rebooting...");
+      break;
+
+    case OTA_ERROR:
+      dp.setCursor(0, 0);
+      dp.print("OTA FAILED");
+      dp.setCursor(0, 11);
+      dp.print(ota.get_error());
+      dp.setCursor(0, 22);
+      dp.print(ota.is_failsafe() ? "Retry or Powercycle" : "Retry or Hold Exit");
+      break;
+
+    default:
+      break;
+  }
+
+  dp.setFont(&FreeMonoBold9pt7b);
   dp.display();
 }
 
@@ -401,7 +472,7 @@ void display_menu(Adafruit_SSD1306& dp, uint8_t index) {
   dp.display();
 }
 
-void display_artnet_rec(Adafruit_SSD1306& dp, rlc_artnet artnet_var, uint8_t menu_index) {
+void display_artnet_rec(Adafruit_SSD1306& dp, rlc_artnet& artnet_var, uint8_t menu_index) {
   uint16_t start_channel = artnet_var.get_start_channel();
   uint16_t end_channel = artnet_var.get_end_channel();
   uint16_t start_universe = artnet_var.get_start_universe();
@@ -502,7 +573,7 @@ void scroll() {
   }
 }
 
-void display_connecting_artnet(Adafruit_SSD1306& dp, rlc_artnet artnet_var) {
+void display_connecting_artnet(Adafruit_SSD1306& dp, rlc_artnet& artnet_var) {
   uint8_t dots = artnet_var.get_number_dots();
   int16_t x1, y1;
   uint16_t w, h;

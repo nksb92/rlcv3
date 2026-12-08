@@ -67,7 +67,7 @@ void cct_display_update(Adafruit_SSD1306& dp, c_cct cct_val);
  * @param[in,out] dp Reference to the Adafruit_SSD1306 display object.
  * @param[in] dmx_val rgb_dmx object containing the current DMX values.
  */
-void dmx_display_update(Adafruit_SSD1306& dp, rgb_dmx dmx_val);
+void dmx_display_update(Adafruit_SSD1306& dp, rgb_dmx& dmx_val);
 
 /**
  * @brief Updates the OLED display with the settings menu.
@@ -76,8 +76,16 @@ void dmx_display_update(Adafruit_SSD1306& dp, rgb_dmx dmx_val);
  * @param[in] setting_index Highlighted setting item index.
  * @param[in] current_deepness Current menu navigation depth.
  * @param[in] reset_confirm Level of reset confirmation (0 = normal, 1 = confirm).
+ * @param[in] ota_confirm Level of OTA start confirmation (0 = NO, 1 = YES).
  */
-void settings_display_update(Adafruit_SSD1306& dp, segments seg, uint8_t setting_index, uint8_t current_deepness, uint8_t reset_confirm);
+void settings_display_update(Adafruit_SSD1306& dp, segments seg, uint8_t setting_index, uint8_t current_deepness, uint8_t reset_confirm, uint8_t ota_confirm);
+
+/**
+ * @brief Renders the OTA WiFi AP status, upload progress bar, or result on the OLED.
+ * @param[in,out] dp Reference to the Adafruit_SSD1306 display object.
+ * @param[in] ota The OTA manager state object.
+ */
+void display_ota_status(Adafruit_SSD1306& dp, const rlc_ota& ota);
 
 /**
  * @brief Updates the OLED display with the current Gradient values.
@@ -111,7 +119,7 @@ void display_menu(Adafruit_SSD1306& dp, uint8_t index);
  * @param[in] artnet_var The ArtNet state object.
  * @param[in] menu_index Highlighted item index.
  */
-void display_artnet_rec(Adafruit_SSD1306& dp, rlc_artnet artnet_var, uint8_t menu_index);
+void display_artnet_rec(Adafruit_SSD1306& dp, rlc_artnet& artnet_var, uint8_t menu_index);
 
 /**
  * @brief Renders the ESP-NOW receiver status and configuration page.
@@ -130,7 +138,7 @@ void scroll();
  * @param[in,out] dp Reference to the Adafruit_SSD1306 display object.
  * @param[in] artnet_var The ArtNet/WiFi state object.
  */
-void display_connecting_artnet(Adafruit_SSD1306& dp, rlc_artnet artnet_var);
+void display_connecting_artnet(Adafruit_SSD1306& dp, rlc_artnet& artnet_var);
 
 /**
  * @brief Draws menu navigation dots (filled for active position, hollow otherwise).

@@ -16,6 +16,7 @@ extern rgb_dmx dmx_val;
 extern menu_structure main_sw;
 extern rlc_artnet artnet_var;
 extern rlc_espnow espnow_var;
+extern rlc_ota ota_var;
 extern segments seg;
 extern settings_menu option_menu;
 extern C_GRAD grad_val;
@@ -32,6 +33,11 @@ void display_show_menu() {
 }
 
 void display_show_submenu() {
+  if (ota_var.is_active()) {
+    display_ota_status(display, ota_var);
+    return;
+  }
+
   if (main_sw.get_deepness() != SUB_MENU) {
     return;
   }
@@ -63,7 +69,7 @@ void display_show_submenu() {
       break;
 #endif
     case SETTINGS_PAGE:
-      settings_display_update(display, seg, option_menu.get_item(), option_menu.get_deepness(), option_menu.get_reset_confirm());
+      settings_display_update(display, seg, option_menu.get_item(), option_menu.get_deepness(), option_menu.get_reset_confirm(), option_menu.get_ota_confirm());
       break;
   }
 }

@@ -42,7 +42,15 @@ void c_cct::add_brightness(int amount) {
 uint16_t c_cct::get_kelvin() { return kelvin; }
 uint8_t c_cct::get_brightness() { return brightness; }
 
-void c_cct::set_kelvin(uint16_t _kelvin) { kelvin = _kelvin; }
+void c_cct::set_kelvin(uint16_t _kelvin) {
+  if (_kelvin < CCT_MIN_KELVIN) {
+    kelvin = CCT_MIN_KELVIN;
+  } else if (_kelvin > CCT_MAX_KELVIN) {
+    kelvin = CCT_MAX_KELVIN;
+  } else {
+    kelvin = _kelvin;
+  }
+}
 void c_cct::set_brightness(uint8_t _brightness) {
   brightness = 0;
   add_brightness(_brightness);

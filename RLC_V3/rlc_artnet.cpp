@@ -33,15 +33,15 @@ void rlc_artnet::begin_artnet() {
 }
 
 void rlc_artnet::stop_artnet() {
-  // newest version has stop member in class, not updated yet to arduino
-  // https://github.com/rstephan/ArtnetWifi/blob/master/src/ArtnetWifi.cpp
-  // artnet.stop();
-
+  artnet.stop();
   disconnect_wifi();
   WiFi.mode(WIFI_OFF);
 }
 
 void rlc_artnet::connect_wifi() {
+  WiFi.persistent(false);
+  WiFi.setAutoReconnect(true);
+  WiFi.mode(WIFI_STA);
   WiFi.begin(ssid, pwd);
 }
 

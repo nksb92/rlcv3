@@ -82,7 +82,7 @@ void show_segments(uint16_t segs);
  * @param[in] white_mode White channel handling mode.
  * @return Sum of all channel outputs for fan calculation.
  */
-uint16_t output_artnet(rlc_artnet artnet_var, uint8_t dimmer_mode, uint8_t white_mode);
+uint16_t output_artnet(rlc_artnet& artnet_var, uint8_t dimmer_mode, uint8_t white_mode);
 
 /**
  * @brief Outputs ESP-NOW v2.0 DMX universe data to the configured LED segments.

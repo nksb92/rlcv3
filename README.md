@@ -62,7 +62,7 @@ You can also toggle debug output in the same file:
 
 ## Repository Structure
 
-*   **RLC_V3/**: Main firmware source code.
+*   **RLC_V3/**: Main firmware source code (see [OTA Update Manual](RLC_V3/OTA_UPDATE_MANUAL.md) for wireless firmware updates).
 *   **LaTeX/**: Comprehensive project documentation, including hardware design, theoretical background, and software architecture details.
 *   **Scripts/**: Helper scripts (e.g., Python scripts for bitmap generation).
 
