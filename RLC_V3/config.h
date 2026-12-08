@@ -203,7 +203,7 @@
 #endif
 
 // check correct number of pixel
-#if defined(NUM_PIXEL) == 0 || defined(NUM_PIXEL) > 170
+#if !defined(NUM_PIXEL) || NUM_PIXEL < 1 || NUM_PIXEL > 170
 #error "Pixel number is below 1 or above 170. Adjust NUM_PIXEL parameter."
 #endif
 

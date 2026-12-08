@@ -67,7 +67,7 @@ void cct_display_update(Adafruit_SSD1306& dp, c_cct cct_val);
  * @param[in,out] dp Reference to the Adafruit_SSD1306 display object.
  * @param[in] dmx_val rgb_dmx object containing the current DMX values.
  */
-void dmx_display_update(Adafruit_SSD1306& dp, rgb_dmx dmx_val);
+void dmx_display_update(Adafruit_SSD1306& dp, rgb_dmx& dmx_val);
 
 /**
  * @brief Updates the OLED display with the settings menu.

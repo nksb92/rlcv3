@@ -6,6 +6,7 @@
 #include "fan_control.h"
 #include "segments.h"
 #include "c_cct.h"
+#include "c_grad.h"
 
 #define STEP_UP 5    // Ramp Up Time:   255 * 150 ms / 5 = 7,65 s
 #define STEP_DOWN 1  // Ramp Down Time: 255 * 150 ms / 1 = 38,25 s
@@ -104,13 +105,41 @@ void fan_control::calc_cct_speed(c_cct color) {
   evaluate_sum(sum);
 }
 
+void fan_control::calc_grad_speed(C_GRAD grad) {
+  uint8_t ss = grad.get_start_sat();
+  uint8_t sv = grad.get_start_val();
+  uint8_t es = grad.get_end_sat();
+  uint8_t ev = grad.get_end_val();
+  uint8_t dimmer = grad.get_dimmer();
+
+  if (seg.get_value_mode() == VALUE_PERCENTAGE) {
+    ss = map(ss, 0, 100, 0, 255);
+    sv = map(sv, 0, 100, 0, 255);
+    es = map(es, 0, 100, 0, 255);
+    ev = map(ev, 0, 100, 0, 255);
+    dimmer = map(dimmer, 0, 100, 0, 255);
+  }
+
+  CRGB start_rgb, end_rgb;
+  hsv2rgb_rainbow(CHSV(grad.get_start_hue(), ss, sv), start_rgb);
+  hsv2rgb_rainbow(CHSV(grad.get_end_hue(), es, ev), end_rgb);
+  start_rgb.nscale8_video(dimmer);
+  end_rgb.nscale8_video(dimmer);
+
+  uint16_t start_sum = (uint16_t)start_rgb.r + start_rgb.g + start_rgb.b;
+  uint16_t end_sum = (uint16_t)end_rgb.r + end_rgb.g + end_rgb.b;
+  evaluate_sum(start_sum > end_sum ? start_sum : end_sum);
+}
+
 void fan_control::evaluate_sum(uint16_t _sum) {
-  uint8_t fan_speed = FAN_MIN_SPEED;
+  if (_sum > 765) {
+    _sum = 765;
+  }
 
   // set fan target to values between 0 and FAN_MAX_SPEED
   // FAN_MIN_SPEED is not used to check for FAN_ZERO_RPM mode
   // in function set_speed()
-  fan_speed = map(_sum, 0, 765, FAN_MIN_SPEED, FAN_MAX_SPEED);
+  uint8_t fan_speed = map(_sum, 0, 765, FAN_MIN_SPEED, FAN_MAX_SPEED);
 
   set_target_speed(fan_speed);
 }

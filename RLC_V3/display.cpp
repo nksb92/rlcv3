@@ -132,7 +132,7 @@ void cct_display_update(Adafruit_SSD1306& dp, c_cct cct_val) {
   dp.display();
 }
 
-void dmx_display_update(Adafruit_SSD1306& dp, rgb_dmx dmx_val) {
+void dmx_display_update(Adafruit_SSD1306& dp, rgb_dmx& dmx_val) {
   uint16_t start = dmx_val.get_start();
   uint16_t used = dmx_val.get_used_nbr();
   int16_t x1, y1;
@@ -228,7 +228,7 @@ void settings_display_update(Adafruit_SSD1306& dp, segments seg, uint8_t setting
                     1);
       dp.setFont(&FreeSans7pt7b);
       dp.setCursor(82, 15);
-      if (seg.get_value_mode() == VALUE_PERCENTAGE) dp.print("PCRT");
+      if (seg.get_value_mode() == VALUE_PERCENTAGE) dp.print("PRCT");
       else dp.print("8-Bit");
       dp.setFont(&FreeMonoBold9pt7b);
       break;

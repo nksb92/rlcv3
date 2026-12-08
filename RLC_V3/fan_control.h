@@ -9,6 +9,7 @@
 #include "common.h"
 
 class c_cct;
+class C_GRAD;
 
 /**
  * @class fan_control
@@ -69,6 +70,12 @@ class fan_control {
    * @param[in] color CCT value.
    */
   void calc_cct_speed(c_cct color);
+
+  /**
+   * @brief Calculates target fan speed based on the peak brightness of a Gradient.
+   * @param[in] grad Gradient settings.
+   */
+  void calc_grad_speed(C_GRAD grad);
 
   /**
    * @brief Evaluates the total sum of LED channel loads to determine cooling needs.

@@ -232,6 +232,7 @@ void setup() {
   DEBUG_PRINTLN("ENCODER INIT DONE");
 
   dmx_val.install_dmx();
+  dmx_val.disable();
   DEBUG_PRINTLN("DMX INIT DONE");
 
   seg.init_segments();
@@ -265,6 +266,11 @@ void setup() {
     rtc_consecutive_reboots = 0;
   }
 
+  if (main_sw.get_deepness() == SUB_MENU && main_sw.get_current() == DMX_PAGE) {
+    dmx_val.enable();
+    dmx_val.reset();
+  }
+
   startup_wrapper();
 
   // wake up display and Start display standby timer
@@ -280,6 +286,10 @@ void setup() {
       fan.calc_rgb_speed(rgb_val.get_rgb());
     } else if (main_sw.get_current() == CCT_PAGE) {
       fan.calc_cct_speed(cct_val);
+#if NUM_PIXEL > 1
+    } else if (main_sw.get_current() == GRAD_PAGE) {
+      fan.calc_grad_speed(grad_val);
+#endif
     }
   }
 #endif

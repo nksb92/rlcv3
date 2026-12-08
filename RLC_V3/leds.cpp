@@ -379,8 +379,6 @@ uint16_t output_espnow(rlc_espnow& espnow_var, uint8_t dimmer_mode, uint8_t whit
 }
 
 uint16_t universe_out(uint16_t start_index, uint16_t end_index, uint8_t dimmer_factor, uint16_t pixel_per_section, CRGB& color, uint16_t& data_index, uint16_t& led_index, uint8_t* data, uint16_t sum, uint8_t white_mode) {
-  uint16_t temp_sum = 0;
-
   uint8_t channels_per_seg = 3;
 #if LED_COLOR_TYPE == LED_COLOR_TYPE_RGBW
   if (white_mode == 1) channels_per_seg = 4; // WHITE_ONE_CH
@@ -415,9 +413,10 @@ uint16_t universe_out(uint16_t start_index, uint16_t end_index, uint8_t dimmer_f
       cw = (cw * dimmer_factor) / 255;
       ww = (ww * dimmer_factor) / 255;
 
+      uint16_t pixel_sum = (uint16_t)r + g + b + cw + ww;
+      if (pixel_sum > sum) sum = pixel_sum;
+
       for (int j = 0; j < pixel_per_section; j++) {
-        temp_sum += r + g + b + cw + ww;
-        if (temp_sum > sum) sum = temp_sum;
 
 #ifdef LED_OUT_RGBIC
 #if LED_COLOR_TYPE == LED_COLOR_TYPE_RGBCCT
