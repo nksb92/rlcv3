@@ -98,6 +98,7 @@ void startup_wrapper() {
         int br = map(i, 0, steps, 0, cct_val.get_brightness());
         temp_cct.set_brightness(br);
         cct_out(temp_cct);
+#if NUM_PIXEL > 1
       } else if (GRAD_PAGE == main_state) {
         C_GRAD temp_grad = grad_val;
         int s_v = map(i, 0, steps, 0, grad_val.get_start_val());
@@ -105,6 +106,7 @@ void startup_wrapper() {
         temp_grad.set_start_val(s_v);
         temp_grad.set_end_val(e_v);
         grad_out(temp_grad);
+#endif
       } else if (SETTINGS_PAGE == main_state) {
         if (i == steps) {
           if (option_menu.get_item() == SEGMENTS) {

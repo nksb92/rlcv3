@@ -23,7 +23,6 @@ void segments::calc_segments() {
     }
   }
 
-  uint16_t* possible_segments = new uint16_t(inc);
   last_segment = inc;
 }
 
